@@ -15,12 +15,31 @@ export interface Sheet {
 
 const sheet = (columns: number, rows: number, width: number, height: number, gapX = 0): Sheet =>
   ({ columns, rows, width, height, gapX, gapY: 0, right: 0, down: 0 });
+/** The first is the usual one: it stays clear of the page edges, where office printers cannot print. */
 export const SHEETS: Sheet[] = [
-  sheet(3, 8, 70, 37), sheet(3, 7, 63.5, 38.1, 2.5), sheet(2, 7, 99.1, 38.1, 2.5),
+  sheet(3, 7, 63.5, 38.1, 2.5), sheet(3, 8, 70, 37), sheet(2, 7, 99.1, 38.1, 2.5),
   sheet(4, 10, 48.5, 25.4), sheet(5, 13, 38.1, 21.2, 2.5),
 ];
 
 export const perSheet = (s: Sheet) => s.columns * s.rows;
+const MEASURED = /^(m|mm|cm|met(re|er)s?|ft|feet|foot|inch(es)?|kgs?|g|grams?|l|ml|lit(re|er)s?)$/i;
+/** One sticker for each piece available. Measured stock, such as metres, and empty stock get one for the shelf. */
+export const stockCopies = (available: number, unit: string) =>
+  (MEASURED.test(unit.trim()) || !Number.isInteger(available) ? 1 : Math.max(available, 1));
+
+/**
+ * How many of each label to print. Null means "fill the page": those labels share the stickers
+ * left on the last page evenly, with at least one each.
+ */
+export function shareCopies(wanted: (number | null)[], used: number, size: number): number[] {
+  const automatic = wanted.filter((copies) => copies === null).length;
+  if (!automatic) return wanted.map((copies) => copies ?? 0);
+  const fixed = used + wanted.reduce<number>((sum, copies) => sum + (copies ?? 0), 0);
+  const free = Math.ceil((fixed + automatic) / size) * size - fixed;
+  let index = 0;
+  return wanted.map((copies) => copies ?? Math.floor(free / automatic) + (index++ < free % automatic ? 1 : 0));
+}
+
 export const margins = (s: Sheet) => ({
   left: (A4.width - s.columns * s.width - (s.columns - 1) * s.gapX) / 2 + s.right,
   top: (A4.height - s.rows * s.height - (s.rows - 1) * s.gapY) / 2 + s.down,

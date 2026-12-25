@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import * as ZXing from "html5-qrcode/third_party/zxing-js.umd";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { encode, margins, SHEETS, sheetProblem } from "@/lib/labels";
+import { encode, margins, shareCopies, SHEETS, sheetProblem, stockCopies } from "@/lib/labels";
 import InventoryLabels from "./InventoryLabels";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), write: vi.fn(), image: vi.fn() }));
@@ -32,8 +32,23 @@ describe("barcodes", () => {
 describe("sheets", () => {
   it("fits every ready-made sheet on A4", () => {
     for (const sheet of SHEETS) expect(sheetProblem(sheet)).toBeNull();
-    expect(margins(SHEETS[1]).left).toBeCloseTo(7.25);
-    expect(margins(SHEETS[1]).top).toBeCloseTo(15.15);
+    expect(margins(SHEETS[0]).left).toBeCloseTo(7.25);
+    expect(margins(SHEETS[0]).top).toBeCloseTo(15.15);
+  });
+  it("suggests one sticker for each piece in stock", () => {
+    const cases: [number, string, number][] = [[1, "piece", 1], [5, "piece", 5], [0, "piece", 1], [3, "1", 3], [25.5, "metre", 1], [40, "Metre", 1], [2, "kg", 1]];
+    for (const [available, unit, copies] of cases) expect(stockCopies(available, unit)).toBe(copies);
+  });
+  it("shares a page evenly, and never leaves an item out", () => {
+    expect(shareCopies([null], 0, 21)).toEqual([21]);
+    expect(shareCopies([null, null], 0, 21)).toEqual([11, 10]);
+    expect(shareCopies([null], 5, 21)).toEqual([16]);
+    expect(shareCopies([4, null, 0], 0, 21)).toEqual([4, 17, 0]);
+    expect(shareCopies([21, null], 0, 21)).toEqual([21, 21]);
+    expect(shareCopies([3, 2], 0, 21)).toEqual([3, 2]);
+    const many = shareCopies(Array(30).fill(null), 0, 21);
+    expect(many.reduce((a, b) => a + b)).toBe(42);
+    expect(Math.min(...many)).toBe(1);
   });
   it("refuses sizes that cannot be printed", () => {
     const s = SHEETS[0];
@@ -44,8 +59,8 @@ describe("sheets", () => {
 });
 
 describe("page", () => {
-  const panel = { id: "i1", name: "Exhibition panel", barcode: "MS-000001", storage_location: "Godown A" };
-  const strip = { id: "i2", name: "Sunmica strip", barcode: null, storage_location: "Rack 2" };
+  const panel = { id: "i1", name: "Exhibition panel", barcode: "MS-000001", storage_location: "Godown A", unit: "piece", available_quantity: 10 };
+  const strip = { id: "i2", name: "Sunmica strip", barcode: null as string | null, storage_location: "Rack 2", unit: "metre", available_quantity: 25.5 };
   function show(path = "/inventory/labels", permissions = ["items.view", "items.manage"]) {
     api.get.mockImplementation(async (_org: string, url: string) => {
       if (url === "/me") return { user_id: "u", user_name: "Ravi", role: "x", permissions };
@@ -64,37 +79,56 @@ describe("page", () => {
 
   beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); window.print = vi.fn(); });
 
-  it("opens with the item it was opened for, and prints the copies over pages", async () => {
+  it("prints as many as are in stock, or fills the page", async () => {
     show("/inventory/labels?item=i1");
+    expect(await button("Print 10 labels")).toBeEnabled();
+    expect(printed().map(stickers)).toEqual([10]);
+    expect(screen.getByText("10 piece available")).toBeInTheDocument();
+    await userEvent.click(await button("Fill the page"));
+    expect(await button("Print 21 labels")).toBeEnabled();
+    expect(printed().map(stickers)).toEqual([21]);
+    await retype("Start at sticker number", "11");
+    expect(await button("Print 11 labels")).toBeEnabled();
+    await userEvent.click(await button("1 each"));
     expect(await button("Print 1 label")).toBeEnabled();
+    await userEvent.click(await button("Match stock"));
+    expect(await button("Print 10 labels")).toBeEnabled();
+  });
+
+  it("prints an exact number of copies over pages", async () => {
+    show("/inventory/labels?item=i1");
+    await button("Print 10 labels");
     await retype("Copies of Exhibition panel", "30");
     await userEvent.click(await button("Print 30 labels"));
     expect(window.print).toHaveBeenCalledTimes(1);
-    expect(printed().map(stickers)).toEqual([24, 6]);
-    expect(within(printed()[0] as HTMLElement).getAllByText("Godown A")).toHaveLength(24);
+    expect(printed().map(stickers)).toEqual([21, 9]);
+    expect(within(printed()[0] as HTMLElement).getAllByText("Godown A")).toHaveLength(21);
     expect(api.write).not.toHaveBeenCalled();
   });
 
   it("starts later on a part-used sheet and can hide the location", async () => {
     show("/inventory/labels?item=i1");
-    await button("Print 1 label");
+    await button("Print 10 labels");
     await retype("Copies of Exhibition panel", "3");
-    await retype("Start at sticker number", "23");
+    await retype("Start at sticker number", "20");
     await userEvent.click(screen.getByLabelText("Show the storage location"));
     expect(printed().map(stickers)).toEqual([2, 1]);
     expect(printed()[0]).not.toHaveTextContent("Godown A");
-    await retype("Start at sticker number", "25");
+    await retype("Start at sticker number", "22");
     expect(await button("Print labels")).toBeDisabled();
   });
 
   it("creates missing barcodes, then prints them", async () => {
-    api.write.mockResolvedValue({ rows: [{ ...strip, barcode: "MS-000002" }] });
+    api.write.mockImplementation(async () => { strip.barcode = "MS-000002"; return { rows: [{ ...strip }] }; });
     show();
     await screen.findByText("Sunmica strip");
     await userEvent.click(await button("Add all shown"));
-    expect(await button("Print 1 label")).toBeEnabled();
+    expect(await button("Print 10 labels")).toBeEnabled();
     await userEvent.click(await button("Generate barcode"));
-    expect(await button("Print 2 labels")).toBeEnabled();
+    await waitFor(() => expect(printed()[0]).toHaveTextContent("MS-000002"));
+    expect(within(printed()[0] as HTMLElement).getAllByText("MS-000002")).toHaveLength(1);
+    expect(await button("Print 11 labels")).toBeEnabled();
+    strip.barcode = null;
     expect(api.write).toHaveBeenCalledWith("org", "POST", "/items/barcodes", { item_ids: ["i2"] });
     expect(printed()[0]).toHaveTextContent("MS-000002");
   });
@@ -108,7 +142,7 @@ describe("page", () => {
 
   it("remembers the label size, and stops a size that does not fit", async () => {
     show("/inventory/labels?item=i1");
-    await button("Print 1 label");
+    await button("Print 10 labels");
     await retype("Labels across", "2");
     expect(screen.getByLabelText("Sticker sheet")).toHaveTextContent("My own size");
     await waitFor(() => expect(JSON.parse(localStorage.getItem("stock-register-label-sheet")!).columns).toBe("2"));

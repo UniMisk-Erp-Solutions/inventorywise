@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Plus, Printer, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { LabelSheet } from "@/components/inventory/LabelSheet";
-import { DataState, Field, PageHeader, Pager, Panel } from "@/components/inventory/shared";
+import { DataState, Field, PageHeader, Pager, Panel, quantity } from "@/components/inventory/shared";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useInventoryAccess, useInventoryItem, useInventoryItems, useInventoryWrite } from "@/hooks/useInventory";
 import type { InventoryItem } from "@/lib/inventoryApi";
-import { barcodePath, barWidth, MOST_LABELS, perSheet, Sheet, SHEETS, sheetProblem, THINNEST_BAR } from "@/lib/labels";
+import { barcodePath, barWidth, MOST_LABELS, perSheet, shareCopies, Sheet, SHEETS, sheetProblem, stockCopies, THINNEST_BAR } from "@/lib/labels";
 
 /** The server creates at most this many barcodes in one go. */
 const BATCH = 200;
@@ -51,13 +51,16 @@ const SIZES: [keyof Sheet, string][] = [
   ["gapX", "Gap across"], ["gapY", "Gap down"], ["right", "Move right"], ["down", "Move down"],
 ];
 
+/** Instead of a typed number: one for each piece in stock, or a share of what fills the page. */
+const STOCK = "stock";
+const FILL = "fill";
 interface Chosen { item: InventoryItem; copies: string }
-const copiesOf = ({ copies }: Chosen) => (/^\d{1,4}$/.test(copies.trim()) ? Number(copies) : 0);
+const typedCopies = (copies: string) => (/^\d{1,4}$/.test(copies.trim()) ? Number(copies) : 0);
 
 export default function InventoryLabels() {
   const [params] = useSearchParams();
   const { can } = useInventoryAccess();
-  const [chosen, setChosen] = useState<Chosen[]>([]);
+  const [picked, setChosen] = useState<Chosen[]>([]);
   const [sizes, setSizes] = useState(savedSheet);
   const [start, setStart] = useState("1");
   const [location, setLocation] = useState(true);
@@ -74,7 +77,8 @@ export default function InventoryLabels() {
   const generate = useInventoryWrite<{ rows: InventoryItem[] }>("Barcodes created");
 
   const add = (items: InventoryItem[]) => setChosen((list) =>
-    [...list, ...items.filter((item) => !list.some((c) => c.item.id === item.id)).map((item) => ({ item, copies: "1" }))]);
+    [...list, ...items.filter((item) => !list.some((c) => c.item.id === item.id)).map((item) => ({ item, copies: STOCK }))]);
+  const setAll = (copies: string) => setChosen((list) => list.map((c) => ({ ...c, copies })));
 
   // Opened from an item: start with that item, once.
   const wanted = params.get("item") ?? "";
@@ -85,6 +89,12 @@ export default function InventoryLabels() {
     setAdded(opened.id);
     add([opened]);
   }, [opened, added]);
+
+  // Stock may change while this page is open, for example through a scan.
+  const chosen = useMemo(() => {
+    const latest = new Map([...(query.data?.rows ?? []), ...(opened ? [opened] : [])].map((item) => [item.id, item]));
+    return picked.map((c) => ({ ...c, item: latest.get(c.item.id) ?? c.item }));
+  }, [picked, query.data, opened]);
 
   const sheet = asSheet(sizes);
   const problem = sheetProblem(sheet);
@@ -97,10 +107,19 @@ export default function InventoryLabels() {
     .every(([key, value]) => key === "right" || key === "down" || sizes[key as keyof Sheet] === value));
 
   const missing = chosen.filter((c) => !c.item.barcode);
-  const badCopies = chosen.some((c) => !copiesOf(c));
-  const count = chosen.reduce((sum, c) => sum + (c.item.barcode ? copiesOf(c) : 0), 0);
+  const isBad = ({ copies: n }: Chosen) => n !== STOCK && n !== FILL && !typedCopies(n);
+  const badCopies = chosen.some(isBad);
   const first = Number(start);
   const badStart = !problem && !(Number.isInteger(first) && first >= 1 && first <= perSheet(sheet));
+  // An item without a barcode takes no sticker.
+  const copies = useMemo(() => {
+    const now = asSheet(sizes);
+    const usable = !sheetProblem(now) && !badStart;
+    return shareCopies(chosen.map((c) => (!c.item.barcode ? 0 : c.copies === FILL ? null
+      : c.copies === STOCK ? stockCopies(c.item.available_quantity, c.item.unit) : typedCopies(c.copies))),
+      usable ? first - 1 : 0, usable ? perSheet(now) : 1);
+  }, [chosen, sizes, first, badStart]);
+  const count = copies.reduce((sum, n) => sum + n, 0);
   const tooMany = count > MOST_LABELS;
   const ready = count > 0 && !problem && !badCopies && !badStart && !tooMany;
 
@@ -108,11 +127,11 @@ export default function InventoryLabels() {
     if (!ready) return [];
     const labels = [
       ...Array<null>(first - 1).fill(null),
-      ...chosen.flatMap((c) => (c.item.barcode ? Array<InventoryItem>(copiesOf(c)).fill(c.item) : [])),
+      ...chosen.flatMap((c, i) => Array<InventoryItem>(copies[i]).fill(c.item)),
     ];
     const size = perSheet(asSheet(sizes));
     return Array.from({ length: Math.ceil(labels.length / size) }, (_, i) => labels.slice(i * size, (i + 1) * size));
-  }, [ready, first, chosen, sizes]);
+  }, [ready, first, chosen, copies, sizes]);
   const thin = problem ? [] : chosen.filter(({ item }) =>
     item.barcode && barWidth(barcodePath(item.barcode).units, sheet.width) < THINNEST_BAR);
 
@@ -155,6 +174,16 @@ export default function InventoryLabels() {
 
           <Panel title="2. Labels to print">
             {!chosen.length && <p className="p-6 text-sm text-muted-foreground">Add items from the list above.</p>}
+            {chosen.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm">
+                <span className="text-muted-foreground">Number of stickers for each item</span>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setAll(STOCK)}>Match stock</Button>
+                  <Button size="sm" variant="outline" onClick={() => setAll(FILL)}>Fill the page</Button>
+                  <Button size="sm" variant="outline" onClick={() => setAll("1")}>1 each</Button>
+                </div>
+              </div>
+            )}
             {missing.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/50 px-4 py-3 text-sm">
                 <span>{missing.length === 1 ? "1 item has" : `${missing.length} items have`} no barcode, so no label is printed.
@@ -164,13 +193,15 @@ export default function InventoryLabels() {
               </div>
             )}
             <ul className="divide-y divide-border text-sm">
-              {chosen.map((c) => (
+              {chosen.map((c, index) => (
                 <li key={c.item.id} className="flex items-center gap-3 px-4 py-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{c.item.name}</p>
                     <p className="truncate font-mono text-xs text-muted-foreground">{c.item.barcode ?? "No barcode yet"}</p>
+                    <p className="text-xs text-muted-foreground">{quantity(c.item.available_quantity, c.item.unit)} available</p>
                   </div>
-                  <Input className="w-20" inputMode="numeric" maxLength={4} aria-label={`Copies of ${c.item.name}`} aria-invalid={!copiesOf(c)} value={c.copies}
+                  <Input className="w-20" inputMode="numeric" maxLength={4} aria-label={`Copies of ${c.item.name}`} aria-invalid={isBad(c)}
+                    value={c.copies === STOCK || c.copies === FILL ? String(copies[index]) : c.copies}
                     onChange={(e) => setChosen((list) => list.map((other) => (other.item.id === c.item.id ? { ...other, copies: e.target.value } : other)))} />
                   <Button size="iconSm" variant="ghost" aria-label={`Remove ${c.item.name}`}
                     onClick={() => setChosen((list) => list.filter((other) => other.item.id !== c.item.id))}><Trash2 className="h-4 w-4" /></Button>

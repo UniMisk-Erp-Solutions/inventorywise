@@ -307,6 +307,7 @@ For items that come without a barcode. An Admin uses **Generate barcode** on the
 
 - Codes look like `MS-000123` and count up separately for each organisation (`inventory_barcode_numbers`, migration `005_inventory_barcode_numbers.sql`). A number is never used twice, codes that already exist are skipped, and an existing barcode is never replaced.
 - Labels are printed as Code 128, which returns exactly the stored characters. Company barcodes can be printed again too. Each label shows the name, barcode and, if wanted, the storage location.
+- The number of stickers follows the available stock: one for each piece. Stock measured in metres, kg or litres, and items with no stock, get one. Type a number for an exact amount, or use **Fill the page** (the chosen items share its stickers evenly) or **1 each**. **Match stock** goes back.
 - Sheets are A4: five common sticker sheets, or your own label size, number across and down, gaps and position. The browser remembers the last size. **Start at sticker number** uses up a part-used sheet.
 - Print at 100% scale, not "Fit to page", and test on plain paper first. The page warns when a barcode is too long for the label.
 - Everyone who can view items can print labels. `src/lib/labels.ts` holds the sheet sizes and encoding (JsBarcode).
