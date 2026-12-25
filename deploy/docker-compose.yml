@@ -1,0 +1,65 @@
+# StockNest on its own network with its own PostgreSQL. It shares nothing with
+# other applications on the host. Settings come from deploy/.env (see .env.example).
+name: stocknest
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    command: ["postgres", "-c", "timezone=${APP_TIMEZONE:?}"]
+    environment:
+      POSTGRES_DB: stocknest
+      POSTGRES_USER: stocknest
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: ["db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stocknest -d stocknest"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    mem_limit: 1g
+
+  # Builds the image that api also uses, and applies pending migrations.
+  migrate:
+    image: stocknest-api
+    build: { context: .., dockerfile: deploy/Dockerfile, target: api }
+    command: ["node", "server/src/migrate.ts"]
+    environment: &api-environment
+      DATABASE_URL: postgres://stocknest:${POSTGRES_PASSWORD:?}@db:5432/stocknest
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    image: stocknest-api
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      <<: *api-environment
+      SUPABASE_URL: ${SUPABASE_URL:?}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/api/inventory/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    mem_limit: 512m
+
+  web:
+    image: stocknest-web
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+      args:
+        VITE_SUPABASE_URL: ${SUPABASE_URL:?}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?}
+    restart: unless-stopped
+    ports: ["${WEB_BIND:?}:80"]
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 128m
+
+volumes:
+  db-data:

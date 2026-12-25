@@ -1,0 +1,130 @@
+import express, { type NextFunction, type Request, type Response } from "express";
+import { ZodError } from "zod";
+import type { Authenticate, Identity } from "./auth.ts";
+import type { Pool } from "./db.ts";
+import { AppError, badRequest, forbidden } from "./errors.ts";
+import { permissionsFor, type Permission } from "./permissions.ts";
+import * as service from "./service.ts";
+import * as v from "./validation.ts";
+
+export function createApp(db: Pool, authenticate: Authenticate) {
+  const app = express();
+  app.disable("x-powered-by");
+  // Items may carry a photo of up to 2 MB, which base64 makes a third larger.
+  app.use("/api/inventory/items", express.json({ limit: "3mb" }));
+  app.use(express.json({ limit: "100kb" }));
+
+  app.get("/api/inventory/health", async (_req, res) => {
+    await db.query("SELECT 1 FROM inventory_items LIMIT 1");
+    res.json({ status: "ok" });
+  });
+
+  const api = express.Router();
+  api.use(async (req, res, next) => {
+    const token = /^Bearer (\S+)$/.exec(req.get("authorization") ?? "")?.[1];
+    if (!token) throw new AppError(401, "unauthenticated", "Please sign in");
+    const orgId = v.uuid.safeParse(req.get("x-org-id"));
+    if (!orgId.success) throw badRequest("Select an organisation first");
+    const identity = await authenticate(token, orgId.data);
+    if (!identity) throw forbidden("You are not an active member of this organisation");
+    res.locals.identity = identity;
+    res.set("Cache-Control", "no-store");
+    next();
+  });
+
+  /** Registers a route that needs a permission; the handler's result is sent as JSON. */
+  const route = (
+    method: "get" | "post" | "patch",
+    path: string,
+    permission: Permission,
+    handler: (who: Identity, req: Request) => unknown,
+    status = 200,
+  ) => api[method](path, async (req: Request, res: Response) => {
+    const who = res.locals.identity as Identity;
+    if (!permissionsFor(who.role).includes(permission)) throw forbidden();
+    res.status(status).json(await handler(who, req));
+  });
+  const id = (req: Request) => v.uuid.parse(req.params.id);
+  const body = (req: Request) => req.body ?? {};
+
+  api.get("/me", (_req, res) => {
+    const { userId, userName, role } = res.locals.identity as Identity;
+    res.json({ user_id: userId, user_name: userName, role, permissions: permissionsFor(role) });
+  });
+
+  route("get", "/dashboard", "items.view", (who) => service.dashboard(db, who));
+
+  route("get", "/items", "items.view", (who, req) => service.listItems(db, who, v.itemQuery.parse(req.query)));
+  route("get", "/items/filters", "items.view", (who) => service.itemFilters(db, who));
+  // A query parameter, because a barcode may contain "/". An unknown barcode is a normal answer.
+  route("get", "/items/by-barcode", "items.view", (who, req) =>
+    service.findByBarcode(db, who, v.barcode.parse(req.query.barcode)));
+  route("get", "/items/:id", "items.view", (who, req) => service.itemDetails(db, who, id(req)));
+  api.get("/items/:id/image", async (req, res) => {
+    const who = res.locals.identity as Identity;
+    if (!permissionsFor(who.role).includes("items.view")) throw forbidden();
+    const image = await service.itemImage(db, who, id(req));
+    res.set("X-Content-Type-Options", "nosniff").type(image.contentType).send(image.data);
+  });
+  route("post", "/items", "items.manage", (who, req) => service.createItem(db, who, v.createItem.parse(body(req))), 201);
+  route("post", "/items/barcodes", "items.manage", (who, req) =>
+    service.generateBarcodes(db, who, v.generateBarcodes.parse(body(req)).item_ids));
+  route("patch", "/items/:id", "items.manage", (who, req) => service.updateItem(db, who, id(req), v.updateItem.parse(body(req))));
+  route("post", "/items/:id/archive", "items.manage", (who, req) => service.setItemStatus(db, who, id(req), "ARCHIVED"));
+  route("post", "/items/:id/restore", "items.manage", (who, req) => service.setItemStatus(db, who, id(req), "ACTIVE"));
+
+  route("post", "/items/:id/issue", "stock.issue", (who, req) =>
+    service.issueItem(db, who, id(req), v.issueItem.parse(body(req))), 201);
+  route("post", "/items/:id/location", "stock.move", (who, req) =>
+    service.changeLocation(db, who, id(req), v.changeLocation.parse(body(req))), 201);
+
+  route("get", "/movements", "movements.view", (who, req) => service.listMovements(db, who, v.movementQuery.parse(req.query)));
+  // The permission depends on the movement type; recordMovement checks it.
+  route("post", "/movements", "items.view", (who, req) => service.recordMovement(db, who, v.createMovement.parse(body(req))), 201);
+
+  route("get", "/requests", "items.view", (who, req) => service.listRequests(db, who, v.requestQuery.parse(req.query)));
+  route("post", "/requests", "requests.create", (who, req) => service.createRequest(db, who, v.createRequest.parse(body(req))), 201);
+  route("post", "/requests/:id/approve", "requests.approve", (who, req) =>
+    service.decideRequest(db, who, id(req), "APPROVED", v.approveRequest.parse(body(req))));
+  route("post", "/requests/:id/reject", "requests.approve", (who, req) =>
+    service.decideRequest(db, who, id(req), "REJECTED", v.rejectRequest.parse(body(req))));
+  route("post", "/requests/:id/cancel", "requests.create", (who, req) => service.cancelRequest(db, who, id(req)));
+  route("post", "/requests/:id/issue", "stock.issue", (who, req) =>
+    service.issueRequest(db, who, id(req), v.requestMovement.parse(body(req))));
+  route("post", "/requests/:id/return", "stock.return", (who, req) =>
+    service.returnRequest(db, who, id(req), v.requestMovement.parse(body(req))));
+  route("post", "/requests/:id/close", "stock.issue", (who, req) => service.closeRequest(db, who, id(req)));
+
+  api.get("/reports/:name", async (req, res) => {
+    const who = res.locals.identity as Identity;
+    if (!permissionsFor(who.role).includes("reports.view")) throw forbidden();
+    const name = String(req.params.name);
+    const csv = await service.report(db, who, name, v.reportQuery.parse(req.query));
+    res.type("text/csv").attachment(`inventory-${name}.csv`).send(csv);
+  });
+
+  app.use("/api/inventory", api);
+  app.use((_req, _res, next) => next(new AppError(404, "not_found", "Not found")));
+
+  app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const send = (status: number, code: string, message: string) =>
+      res.status(status).json({ error: { code, message } });
+    if (error instanceof AppError) return send(error.status, error.code, error.message);
+    if (error instanceof ZodError) {
+      const issue = error.issues[0];
+      const field = issue.path.join(".");
+      return send(400, "invalid_request", field ? `${field}: ${issue.message}` : issue.message);
+    }
+    const { status, type, code, message, constraint } =
+      error as { status?: number; type?: string; code?: string; message?: string; constraint?: string };
+    if (type && status && status < 500) return send(status, "invalid_request", "The request could not be read");
+    if (constraint === "inventory_items_org_barcode_key") {
+      return send(409, "barcode_in_use", "Another item in this organisation already uses this barcode");
+    }
+    if (code === "23514") return send(409, "rule_violation", "This change would break a stock rule");
+    console.error("Request failed:", message);
+    return send(500, "server_error", "Something went wrong. Please try again.");
+  });
+
+  return app;
+}
