@@ -121,6 +121,11 @@ describe("roles", () => {
         "create item": () => api.post(who, "/items", { name: "New", unit: "box" }),
         "edit item": () => api.call(who, "PATCH", `/items/${id}`, { name: "Renamed" }),
         "archive item": () => api.post(who, `/items/${id}/archive`),
+        RETURN: async () => {
+          const request = await api.request(id, 1);
+          await api.post("admin", `/requests/${request}/issue`, { quantity: 1 });
+          return api.post(who, `/requests/${request}/return`, { quantity: 1 });
+        },
         approve: async () => api.post(who, `/requests/${await pending()}/approve`),
         reject: async () => api.post(who, `/requests/${await pending()}/reject`),
         issue: async () => api.post(who, `/requests/${await api.request(id, 1)}/issue`, { quantity: 1 }),

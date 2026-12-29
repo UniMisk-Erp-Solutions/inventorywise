@@ -9,64 +9,55 @@
 @layer base {
   :root {
     /* Core Colors */
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
+    --background: 150 12% 97%;
+    --foreground: 152 25% 10%;
 
     /* Cards & Surfaces */
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 152 25% 10%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 152 25% 10%;
 
-    /* Primary - Forest Green for positive actions */
-    --primary: 142 71% 45%;
+    /* One colour for one meaning: green in, amber out or low, blue return or request, red error */
+    --primary: 142 72% 29%;
     --primary-foreground: 0 0% 100%;
 
-    /* Secondary - Soft slate */
-    --secondary: 214 32% 96%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 141 20% 94%;
+    --secondary-foreground: 152 25% 10%;
 
-    /* Muted - Light backgrounds */
-    --muted: 210 40% 98%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 150 12% 96%;
+    --muted-foreground: 150 8% 39%;
 
-    /* Accent - Slightly warmer gray */
-    --accent: 210 40% 96%;
-    --accent-foreground: 222 47% 11%;
+    --accent: 141 44% 94%;
+    --accent-foreground: 142 72% 24%;
 
-    /* Destructive - Soft red */
-    --destructive: 0 84% 60%;
+    --destructive: 0 74% 42%;
     --destructive-foreground: 0 0% 100%;
 
-    /* Warning - Amber */
-    --warning: 38 92% 50%;
+    --warning: 26 90% 37%;
     --warning-foreground: 0 0% 100%;
 
-    /* Success - Green */
-    --success: 142 71% 45%;
+    --success: 142 72% 29%;
     --success-foreground: 0 0% 100%;
 
-    /* Info - Blue */
-    --info: 217 91% 60%;
+    --info: 224 76% 48%;
     --info-foreground: 0 0% 100%;
 
-    /* Borders & Inputs */
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 142 71% 45%;
+    --border: 146 13% 90%;
+    --input: 146 13% 90%;
+    --ring: 142 72% 29%;
 
     --radius: 0.625rem;
 
-    /* Sidebar - Clean white with subtle gray */
-    --sidebar-background: 210 40% 98%;
-    --sidebar-foreground: 222 47% 11%;
-    --sidebar-primary: 142 71% 45%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 152 25% 10%;
+    --sidebar-primary: 142 72% 29%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 210 40% 96%;
-    --sidebar-accent-foreground: 222 47% 11%;
-    --sidebar-border: 214 32% 91%;
-    --sidebar-ring: 142 71% 45%;
+    --sidebar-accent: 141 44% 94%;
+    --sidebar-accent-foreground: 142 72% 29%;
+    --sidebar-border: 146 13% 90%;
+    --sidebar-ring: 142 72% 29%;
 
     /* Custom tokens for StockNest */
     --stock-low: 0 84% 60%;

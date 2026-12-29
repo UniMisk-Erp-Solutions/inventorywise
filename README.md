@@ -289,7 +289,7 @@ After a scan:
   - **Office Use** is for stock that stays in the office with a person. It needs the person it is issued to and the location in the office.
   - Both also record who issued it (the signed-in user unless changed), and store the request, that person's approval and the `ISSUE` together (Admin, Manager). Requests that are already approved are listed, so that stock can be issued against them instead. Staff get **Request Check Out** and **Request Office Use**, which wait for approval.
   - **Check In** records a `STOCK_IN`. When someone still has the item, it first asks whether that stock came back (a `RETURN`, which takes it off the person's name) or new stock arrived. Its location is noted on the movement and does not move the item.
-  - **Who has it now** lists each person, place, quantity, issuer and date, with **Return**. Staff see only their own.
+  - **Who has it now** lists each person, place, quantity, issuer and date, with **Return**. Staff see only their own. This, or a request's **Return** button, is the only way to return stock, and never more than is still out. New stock goes in with **Check In**.
   - **Change Location** moves the whole item and records the old and new location, quantity, date, person responsible, reason and user.
 - **Barcode not found:** an Admin can choose **Accept / Add Product**, which opens the item form with the barcode filled in, or **Reject / Cancel**, which saves nothing. Others are told to ask an admin.
 

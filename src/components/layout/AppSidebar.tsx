@@ -1,32 +1,19 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  LayoutDashboard,
-  Package,
-  MapPin,
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  ArrowLeftRight,
-  ClipboardCheck,
-  BarChart3,
-  Tags,
   Printer,
   Settings,
   ChevronDown,
   Building2,
-  Users,
-  CreditCard,
   ChevronLeft,
   ChevronRight,
   Search,
-  Bell,
   LogOut,
   Plus,
   Box,
   Shield,
   Warehouse,
   Boxes,
-  PackagePlus,
   ScanBarcode,
   ClipboardList,
   History,
@@ -44,11 +31,6 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   Dialog,
@@ -78,33 +60,17 @@ interface NavItem {
   badge?: string;
 }
 
+// The old pages (Dashboard, Products, Check In and so on) are left out of the menu. Their addresses and data remain.
 const mainNavItems: NavItem[] = [
-  { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { title: "Products", href: "/products", icon: Package },
-  { title: "Categories", href: "/categories", icon: Tags },
-  { title: "Locations", href: "/locations", icon: MapPin },
-];
-
-const inventoryNavItems: NavItem[] = [
-  { title: "Check In", href: "/check-in", icon: ArrowDownToLine },
-  { title: "Check Out", href: "/check-out", icon: ArrowUpFromLine },
-  { title: "Transfers", href: "/transfers", icon: ArrowLeftRight },
-  { title: "Audits", href: "/audits", icon: ClipboardCheck },
-];
-
-const stockRegisterNavItems: NavItem[] = [
-  { title: "Overview", href: "/inventory", icon: Warehouse },
-  { title: "Scan Barcode", href: "/inventory/scan", icon: ScanBarcode },
+  { title: "Home", href: "/inventory", icon: Warehouse },
+  { title: "Scan barcode", href: "/inventory/scan", icon: ScanBarcode },
   { title: "Items", href: "/inventory/items", icon: Boxes },
-  { title: "Print Labels", href: "/inventory/labels", icon: Printer },
-  { title: "Stock In", href: "/inventory/stock-in", icon: PackagePlus },
   { title: "Requests", href: "/inventory/requests", icon: ClipboardList },
-  { title: "History & Reports", href: "/inventory/history", icon: History },
+  { title: "History and reports", href: "/inventory/history", icon: History },
+  { title: "Print labels", href: "/inventory/labels", icon: Printer },
 ];
 
-const toolsNavItems: NavItem[] = [
-  { title: "Reports", href: "/reports", icon: BarChart3 },
-  { title: "Label Center", href: "/labels", icon: Printer },
+const manageNavItems: NavItem[] = [
   { title: "Settings", href: "/settings", icon: Settings },
 ];
 
@@ -226,21 +192,19 @@ export function TopBar() {
 
   return (
     <header className="sticky top-0 z-40 flex h-14 items-center gap-4 border-b border-border bg-background/95 backdrop-blur-sm px-6">
-      <div className="flex-1 max-w-md">
+      <form className="flex-1 max-w-md" role="search" onSubmit={(e) => {
+        e.preventDefault();
+        const text = String(new FormData(e.currentTarget).get("search") ?? "").trim();
+        if (text) navigate(`/inventory/items?search=${encodeURIComponent(text)}`);
+        e.currentTarget.reset();
+      }}>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search products, locations..."
-            className="pl-9 bg-muted/50 border-0 focus-visible:ring-1"
-          />
+          <Input name="search" aria-label="Find an item" placeholder="Type a name and press Enter" className="pl-9 bg-muted/50 border-0 focus-visible:ring-1" />
         </div>
-      </div>
+      </form>
 
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" className="relative">
-          <Bell className="h-4 w-4" />
-        </Button>
-
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="gap-2 pl-2 pr-3">
@@ -342,10 +306,8 @@ function SidebarContent({
   const location = useLocation();
   const { organizations, currentOrg, setCurrentOrg, refreshOrganizations } = useAuth();
   const { data: isMasterAdmin } = useMasterAdmin();
-  const [inventoryOpen, setInventoryOpen] = useState(true);
-  const [toolsOpen, setToolsOpen] = useState(true);
-
-  const isActive = (href: string) => location.pathname === href;
+  const isActive = (href: string) =>
+    location.pathname === href || (href === "/inventory/items" && location.pathname.startsWith(`${href}/`));
 
   const NavLink = ({ item }: { item: NavItem }) => (
     <Link
@@ -434,7 +396,6 @@ function SidebarContent({
       </div>
 
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-6 scrollbar-thin">
-        <AdminNavSection collapsed={collapsed} isActive={isActive} />
         <div className="space-y-1">
           {mainNavItems.map((item) => (
             <NavLink key={item.href} item={item} />
@@ -442,57 +403,12 @@ function SidebarContent({
         </div>
 
         <div className="space-y-1">
-          {!collapsed && (
-            <p className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Stock Register
-            </p>
-          )}
-          {stockRegisterNavItems.map((item) => (
+          {!collapsed && <p className="px-3 py-1.5 text-xs font-semibold text-muted-foreground">Manage</p>}
+          {manageNavItems.map((item) => (
             <NavLink key={item.href} item={item} />
           ))}
+          <AdminNavSection collapsed={collapsed} isActive={isActive} />
         </div>
-
-        <Collapsible open={inventoryOpen} onOpenChange={setInventoryOpen}>
-          {!collapsed && (
-            <CollapsibleTrigger asChild>
-              <button className="flex w-full items-center gap-2 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors">
-                <span>Inventory</span>
-                <ChevronDown
-                  className={cn(
-                    "h-3 w-3 transition-transform",
-                    inventoryOpen && "rotate-180"
-                  )}
-                />
-              </button>
-            </CollapsibleTrigger>
-          )}
-          <CollapsibleContent className="space-y-1 pt-1">
-            {inventoryNavItems.map((item) => (
-              <NavLink key={item.href} item={item} />
-            ))}
-          </CollapsibleContent>
-        </Collapsible>
-
-        <Collapsible open={toolsOpen} onOpenChange={setToolsOpen}>
-          {!collapsed && (
-            <CollapsibleTrigger asChild>
-              <button className="flex w-full items-center gap-2 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors">
-                <span>Tools</span>
-                <ChevronDown
-                  className={cn(
-                    "h-3 w-3 transition-transform",
-                    toolsOpen && "rotate-180"
-                  )}
-                />
-              </button>
-            </CollapsibleTrigger>
-          )}
-          <CollapsibleContent className="space-y-1 pt-1">
-            {toolsNavItems.map((item) => (
-              <NavLink key={item.href} item={item} />
-            ))}
-          </CollapsibleContent>
-        </Collapsible>
       </nav>
 
       <div className="border-t border-sidebar-border p-3">

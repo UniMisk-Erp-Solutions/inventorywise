@@ -47,7 +47,7 @@ describe("stock calculation", () => {
 });
 
 describe("invalid quantities", () => {
-  it.each(["STOCK_IN", "RETURN", "DAMAGED", "LOST"])("rejects zero and negative %s", async (type) => {
+  it.each(["STOCK_IN", "DAMAGED", "LOST"])("rejects zero and negative %s", async (type) => {
     const { id } = await api.item(10);
     for (const quantity of [0, -1, 1.2345, "5"]) {
       expect((await move(id, type, quantity as number)).status).toBe(400);
@@ -69,6 +69,19 @@ describe("invalid quantities", () => {
     expect((await move(id, "ADJUSTMENT", 1, { reason: "" })).status).toBe(400);
     expect((await move(id, "ADJUSTMENT", -4)).status).toBe(409);
     expect(await api.available(id)).toBe(3);
+  });
+
+  it("takes a return only against stock that is out, and no more than that", async () => {
+    const { id } = await api.item(10);
+    expect((await move(id, "RETURN", 5)).status).toBe(400);
+    const request = await api.request(id, 3);
+    await api.post("manager", `/requests/${request}/issue`, { quantity: 3 });
+    const back = (quantity: number) => api.post("manager", `/requests/${request}/return`, { quantity });
+    for (const quantity of [0, -1]) expect((await back(quantity)).status).toBe(400);
+    expect((await back(4)).data.error.code).toBe("over_issued");
+    expect((await back(3)).status).toBe(200);
+    expect((await back(1)).status).toBe(409);
+    expect(await api.available(id)).toBe(10);
   });
 
   it("does not accept an issue without a request", async () => {

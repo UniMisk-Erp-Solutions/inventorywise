@@ -12,7 +12,7 @@ const api = vi.hoisted(() => ({ get: vi.fn(), write: vi.fn(), download: vi.fn() 
 vi.mock("@/lib/inventoryApi", () => ({ inventoryApi: api }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ currentOrg: { id: "org" } }) }));
 
-const ADMIN = ["items.view", "items.manage", "movements.view", "stock.issue", "stock.return", "stock.writeoff",
+const ADMIN = ["items.view", "items.manage", "movements.view", "stock.receive", "stock.issue", "stock.return", "stock.writeoff",
   "stock.adjust", "requests.create", "requests.view_all", "requests.approve", "reports.view"];
 const VIEWER = ["items.view", "movements.view", "requests.view_all"];
 
@@ -172,4 +172,32 @@ it("picks a searched item with Enter and sends the request", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Send request" }));
   await waitFor(() => expect(api.write).toHaveBeenCalledWith("org", "POST", "/requests",
     expect.objectContaining({ item_id: "i1", requested_quantity: 2.5, person_requesting: "Admin" })));
+});
+
+it("offers Return only for stock someone has", async () => {
+  const detail = (out: object[]) => ({
+    ...item(), totals: { received: 0, issued: 0, returned: 0, damaged: 0, lost: 0, adjusted: 0 },
+    usage: [], requests: [], location_changes: [], out_requests: out,
+  });
+  serve({ "/items/i1": detail([]) });
+  show("/inventory/items/i1");
+  expect(await screen.findByRole("button", { name: "Damaged" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Return" })).not.toBeInTheDocument();
+});
+
+it("checks in new stock from the item page", async () => {
+  serve({ "/items/i1": {
+    ...item(), totals: { received: 0, issued: 0, returned: 0, damaged: 0, lost: 0, adjusted: 0 },
+    usage: [], requests: [], location_changes: [], out_requests: [],
+  } });
+  api.write.mockResolvedValue({});
+  show("/inventory/items/i1");
+  await userEvent.click(await screen.findByRole("button", { name: "Check In" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await userEvent.type(dialog.getByLabelText(/Quantity/), "4");
+  await userEvent.click(dialog.getByRole("button", { name: /stock|check in/i }));
+  const confirm = screen.queryByRole("button", { name: /^Yes/ });
+  if (confirm) await userEvent.click(confirm);
+  await waitFor(() => expect(api.write).toHaveBeenCalledWith("org", "POST", "/movements",
+    expect.objectContaining({ item_id: "i1", movement_type: "STOCK_IN", quantity: 4 })));
 });

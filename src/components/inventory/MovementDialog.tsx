@@ -8,7 +8,7 @@ import { ConfirmDialog, Field, ignoreEnter, isQuantity, issueLabel, newOperation
 export type StockAction =
   // Issuing an item directly also records the request and its approval.
   | { type: "ISSUE"; item: InventoryItem; issueType: IssueType }
-  | { type: "STOCK_IN" | "RETURN" | "DAMAGED" | "LOST" | "ADJUSTMENT"; item: InventoryItem }
+  | { type: "STOCK_IN" | "DAMAGED" | "LOST" | "ADJUSTMENT"; item: InventoryItem }
   | { type: "ISSUE" | "RETURN"; request: InventoryRequest };
 
 const TEXT = {

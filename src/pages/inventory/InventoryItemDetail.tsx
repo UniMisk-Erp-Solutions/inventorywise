@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowLeft, Box } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { GivePermanentlyDialog } from "@/components/inventory/GivePermanentlyDialog";
 import { ItemFormDialog } from "@/components/inventory/ItemFormDialog";
 import { ItemImage } from "@/components/inventory/ItemImage";
 import { LocationDialog } from "@/components/inventory/LocationDialog";
@@ -9,14 +10,13 @@ import { MovementTable } from "@/components/inventory/MovementTable";
 import { OutList } from "@/components/inventory/OutList";
 import { NewRequestDialog } from "@/components/inventory/RequestDialogs";
 import { RequestTable } from "@/components/inventory/RequestTable";
-import { DataState, joined, outSummary, PageHeader, Pager, Panel, quantity, StockBadge } from "@/components/inventory/shared";
+import { DataState, joined, PageHeader, Pager, Panel, quantity, StockBadge } from "@/components/inventory/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useInventoryAccess, useInventoryItem, useInventoryMovements, useInventoryWrite } from "@/hooks/useInventory";
 
 const ACTIONS = [
-  { type: "RETURN", label: "Return", permission: "stock.return" },
   { type: "DAMAGED", label: "Damaged", permission: "stock.writeoff" },
   { type: "LOST", label: "Lost", permission: "stock.writeoff" },
   { type: "ADJUSTMENT", label: "Adjust", permission: "stock.adjust" },
@@ -28,6 +28,7 @@ export default function InventoryItemDetail() {
   const [action, setAction] = useState<StockAction | null>(null);
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [giving, setGiving] = useState(false);
   const [requesting, setRequesting] = useState(false);
   const { can } = useInventoryAccess();
   const query = useInventoryItem(id);
@@ -43,11 +44,17 @@ export default function InventoryItemDetail() {
           <>
             <PageHeader icon={Box} title={item.name} description={item.description ?? "No description"}>
               {item.status === "ACTIVE" && can("requests.create") && <Button onClick={() => setRequesting(true)}>Request</Button>}
+              {item.status === "ACTIVE" && can("stock.receive") && (
+                <Button variant="outline" onClick={() => setAction({ type: "STOCK_IN", item })}>Check In</Button>
+              )}
               {item.status === "ACTIVE" && can("stock.issue") && can("requests.approve") && (
                 <>
                   <Button variant="outline" disabled={item.available_quantity === 0} onClick={() => setAction({ type: "ISSUE", item, issueType: "OUTSIDE" })}>Check out</Button>
                   <Button variant="outline" disabled={item.available_quantity === 0} onClick={() => setAction({ type: "ISSUE", item, issueType: "OFFICE" })}>Office use</Button>
                 </>
+              )}
+              {item.status === "ACTIVE" && can("stock.issue") && can("requests.approve") && (
+                <Button variant="outline" disabled={item.available_quantity === 0} onClick={() => setGiving(true)}>Give permanently</Button>
               )}
               {item.barcode
                 ? <Button asChild variant="outline"><Link to={`/inventory/labels?item=${item.id}`}>Print label</Link></Button>
@@ -57,8 +64,8 @@ export default function InventoryItemDetail() {
                 )}
               {can("items.manage") && <Button variant="outline" onClick={() => setEditing(true)}>Edit</Button>}
               {item.status === "ACTIVE" && can("stock.move") && <Button variant="outline" onClick={() => setMoving(true)}>Change location</Button>}
-              {/* Stock that someone has is returned from the "Who has it now" list, so that it leaves their name. */}
-              {ACTIONS.filter((a) => can(a.permission) && (a.type !== "RETURN" || !outSummary(item)) && (item.status === "ACTIVE" || a.type === "RETURN")).map((a) => (
+              {/* Return is only in the "Who has it now" list: stock can only come back from someone who has it. */}
+              {ACTIONS.filter((a) => can(a.permission) && item.status === "ACTIVE").map((a) => (
                 <Button key={a.type} variant="outline" onClick={() => setAction({ type: a.type, item })}>{a.label}</Button>
               ))}
             </PageHeader>
@@ -97,6 +104,29 @@ export default function InventoryItemDetail() {
             {item.out_requests.length > 0 && (
               <Panel title="Who has it now">
                 <div className="px-6"><OutList rows={item.out_requests} action="Return" onReturn={can("stock.return") ? (request) => setAction({ type: "RETURN", request }) : undefined} /></div>
+              </Panel>
+            )}
+            {item.permanent_requests?.length > 0 && (
+              <Panel title="Given permanently">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Person</TableHead><TableHead className="text-right">Quantity</TableHead>
+                      <TableHead>Date</TableHead><TableHead>Given by</TableHead><TableHead>Notes</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {item.permanent_requests.map((r) => (
+                      <TableRow key={r.id}>
+                        <TableCell>{r.person_requesting}</TableCell>
+                        <TableCell className="text-right">{quantity(r.issued_quantity, item.unit)}</TableCell>
+                        <TableCell className="whitespace-nowrap">{r.issued_on ?? "—"}</TableCell>
+                        <TableCell>{r.issued_by_name ?? "—"}</TableCell>
+                        <TableCell className="max-w-xs text-muted-foreground">{r.notes ?? "—"}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </Panel>
             )}
             {can("movements.view") && (
@@ -164,6 +194,7 @@ export default function InventoryItemDetail() {
               </Panel>
             )}
             {action && <MovementDialog action={action} onClose={() => setAction(null)} />}
+            {giving && <GivePermanentlyDialog item={item} onClose={() => setGiving(false)} />}
             {editing && <ItemFormDialog item={item} onClose={() => setEditing(false)} />}
             {moving && <LocationDialog item={item} onClose={() => setMoving(false)} />}
             {requesting && <NewRequestDialog item={item} onClose={() => setRequesting(false)} />}

@@ -1,0 +1,981 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StockNest - new design preview</title>
+<style>
+:root{--bg:#f6f8f7;--card:#fff;--ink:#14211b;--soft:#5b6b63;--line:#e1e8e4;--brand:#15803d;--brand-soft:#e8f6ed;--out:#b45309;--out-soft:#fdf2e3;--back:#1d4ed8;--back-soft:#e8eefd;--move:#6d28d9;--move-soft:#f1eafd;--bad:#b91c1c;--bad-soft:#fdecec}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #86c79c;outline-offset:2px}
+a{color:inherit}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+aside{background:var(--card);border-right:1px solid var(--line);padding:16px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+.logo{display:flex;gap:10px;align-items:center;font-weight:700;font-size:18px;padding:0 8px 14px}
+.logo i{width:32px;height:32px;border-radius:9px;background:var(--brand);color:#fff;display:grid;place-items:center;font-style:normal}
+nav a{display:flex;justify-content:space-between;align-items:center;min-height:40px;padding:0 12px;border-radius:10px;text-decoration:none}
+nav a:hover{background:var(--bg)}
+nav a.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+nav h4{margin:16px 12px 4px;font-size:12px;color:var(--soft)}
+.count{background:var(--out-soft);color:var(--out);border-radius:99px;padding:0 8px;font-size:12px;font-weight:700}
+header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header form{flex:1;display:flex;gap:8px;max-width:600px;min-width:240px}
+header .role{margin-left:auto;width:auto}
+input,select,textarea{width:100%;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+textarea{padding:8px 12px;min-height:64px}
+input[type=checkbox]{width:18px;height:18px;min-height:0}
+main{padding:24px}
+h1{font-size:24px;margin:0 0 2px}h2{font-size:16px;margin:0}
+.sub{color:var(--soft);margin:0 0 18px}
+.note{background:#fff7d6;border-bottom:1px solid #f1dc8a;padding:6px 24px;font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:16px}
+.more{position:relative}.more summary{list-style:none;cursor:pointer}.more summary::-webkit-details-marker{display:none}
+.more .menu{position:absolute;right:0;top:calc(100% + 4px);z-index:4;display:grid;gap:4px;min-width:150px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(10,20,15,.14)}
+.more .menu .btn{justify-content:flex-start;border:0}.more .menu .btn:hover{background:var(--bg)}
+.head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line)}
+.pad{padding:18px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:16px}
+button.act{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:left;min-height:88px}
+.act b{display:block;font-size:17px}.act span{font-size:13px}
+.act:hover{border-color:currentColor}
+.act:disabled{background:#eef1ef;color:#8b978f;cursor:not-allowed;border-color:transparent}
+.in{background:var(--brand-soft);color:var(--brand)}.out{background:var(--out-soft);color:var(--out)}
+.back{background:var(--back-soft);color:var(--back)}.move{background:var(--move-soft);color:var(--move)}
+.stat{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;text-decoration:none}
+.stat b{display:block;font-size:26px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600;text-decoration:none}
+.btn.main{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.danger{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.grow{flex:1;min-width:180px}
+.row a.name{font-weight:600;text-decoration:none}
+.muted{color:var(--soft);font-size:13px}
+.chip{display:inline-block;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.ok{background:var(--brand-soft);color:var(--brand)}.low{background:var(--out-soft);color:var(--out)}.bad{background:var(--bad-soft);color:var(--bad)}.info{background:var(--back-soft);color:var(--back)}.grey{background:#eef1ef;color:var(--soft)}
+.qty{font-size:17px;font-weight:700;min-width:96px;text-align:right}
+.big{font-size:42px;font-weight:700;line-height:1.1}
+.filters{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.filters>*{width:auto;min-width:150px}.filters input[type=search]{flex:1}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:0;flex:1}
+dt{color:var(--soft);font-size:13px}dd{margin:0;font-weight:600}
+.photo{width:120px;height:120px;border-radius:10px;object-fit:cover;background:var(--brand-soft)}
+.thumb{width:40px;height:40px;border-radius:8px;object-fit:cover;background:var(--brand-soft);display:grid;place-items:center;color:var(--brand);font-weight:700}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 14px;border-top:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--soft);white-space:nowrap}
+.overlay{position:fixed;inset:0;background:rgba(10,20,15,.45);display:grid;place-items:center;padding:16px;z-index:20}
+.modal{background:#fff;border-radius:16px;width:min(620px,100%);max-height:92vh;overflow:auto;padding:22px}
+.modal h2{font-size:20px}
+.modal button.act{min-height:0;padding:8px 10px}.modal .act b{font-size:14px}.modal .act span{font-size:12px}
+.modal .loan{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:12px;font-size:17px}.modal .loan .muted{font-size:14px}.modal .loan .btn{min-height:44px;padding-inline:22px;font-size:16px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.field.wide{grid-column:1/-1}.field label{display:block;font-weight:600;margin-bottom:4px;font-size:14px}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.choice button{min-height:50px;border:2px solid var(--line);border-radius:10px;background:#fff;font-weight:600}
+.choice button.on{border-color:var(--brand);background:var(--brand-soft)}
+.preview{display:flex;justify-content:space-around;text-align:center;background:var(--bg);border-radius:10px;padding:10px;margin-top:14px}
+.preview b{display:block;font-size:22px}
+.error{color:var(--bad);font-weight:600;min-height:22px;margin-top:8px}
+.foot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
+.sentence{font-size:17px;background:var(--bg);border-radius:10px;padding:16px;margin-top:14px}
+.tick{width:52px;height:52px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:26px;margin:0 auto 8px}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;align-items:start}
+.sheet{width:105mm;height:148.5mm;border:1px solid var(--line);background:#fff;overflow:hidden;margin:auto}
+.page{width:210mm;height:297mm;position:relative;background:#fff;overflow:hidden}
+.screen-scale{transform:scale(.5);transform-origin:0 0}
+.label{position:absolute;overflow:hidden;text-align:center;font-size:8pt;line-height:1.4;border:.2mm dashed #bbb;padding:1mm}
+.bars{display:block;height:40%;max-height:20mm;margin:.8mm auto}
+#print{display:none}
+[hidden]{display:none!important}
+.qr{print-color-adjust:exact;-webkit-print-color-adjust:exact;width:12mm;height:45%;max-height:12mm;margin:0 auto;background:repeating-conic-gradient(#000 0 25%,#fff 0 50%) 0 0/2mm 2mm}
+.auth{max-width:420px;margin:40px auto;padding:0 16px}
+.pick{width:18px;height:18px;min-height:0}
+@media print{@page{size:A4;margin:0}body>*:not(#print){display:none!important}body{background:#fff}#print{display:block}.page{break-after:page}.label{border:0}}
+@media (max-width:760px){.app{grid-template-columns:1fr}aside{position:static;height:auto}nav{display:flex;flex-wrap:wrap;gap:4px}nav h4{display:none}main,header{padding:14px}.fields,.split{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside><div class="logo"><i>S</i><span id="org">StockNest</span></div><nav id="nav" aria-label="Main"></nav></aside>
+  <div>
+    <div class="note">Design preview with sample data. Nothing here touches your real stock. Your changes stay in this browser after a refresh. <button type="button" class="btn" data-do="reset" style="min-height:28px">Reset sample data</button></div>
+    <header>
+      <form id="scan"><input id="q" autocomplete="off" aria-label="Scan a barcode or search" placeholder="Scan a barcode, or type a name and press Enter"><button class="btn main">Find</button></form>
+      <button class="btn" data-do="camera">Camera scan</button>
+      <button class="btn" data-do="demo">Try a scan</button>
+      <select class="role" id="role" aria-label="View the screen as"></select>
+      <button class="btn" data-do="signout">Sign out</button>
+    </header>
+    <main id="main"></main>
+  </div>
+</div>
+<div id="auth"></div>
+<div id="layer"></div>
+<div id="print"></div>
+
+<script src="/barcode.js"></script>
+<script>
+"use strict";
+/* ---------- sample data ---------- */
+const today = () => new Date().toISOString().slice(0,10);
+const ROLES = {
+  admin:{name:"Admin",can:["manage","history","receive","issue","return","writeoff","adjust","move","request","allRequests","approve","reports","settings"]},
+  manager:{name:"Manager",can:["history","issue","return","request","allRequests","approve","reports"]},
+  staff:{name:"Staff",can:["request"]},
+  viewer:{name:"Viewer",can:["history","allRequests"]}
+};
+let role = "admin";
+const can = p => ROLES[role].can.includes(p);
+const me = () => "Demo " + ROLES[role].name;
+const newCode = () => Math.random().toString(36).slice(2,8).toUpperCase().padEnd(6,"X");
+let org = {name:"Demo Workshop",mode:"Workshop / Business",notifyLow:true,notifyRequest:true,join:newCode(),draft:{},data:null};
+const orgs = [org];
+let signedIn = true, authMode = "in";
+
+const make = (id,name,code,unit,qty,min,loc,cat,x={}) => ({id,name,code,unit,opening:qty,qty,min,loc,cat,project:"",description:"",notes:"",sku:"",cost:"",price:"",image:"",archived:false,by:"Demo Admin",...x});
+const items = [
+  make(1,"Cables","MS-000003","piece",10,3,"Godown A","Electrical",{description:"3 m HDMI cable"}),
+  make(2,"MAC","X001X1OZV3","piece",4,5,"Rack 1","Computer"),
+  make(3,"Exhibition panel","MS-000004","piece",38,10,"Godown A","Stall"),
+  make(4,"Sunmica strip","MS-000005","metre",25.5,5,"Rack 2","Laminate"),
+  make(5,"Power cable","","piece",0,2,"Rack 1","Electrical")
+];
+const moves = [], moved = [];
+const requests = [];
+const categories = ["Electrical","Computer","Stall","Laminate"].map((name,i)=>({name,color:["#15803d","#1d4ed8","#6d28d9","#b45309"][i]}));
+const locations = [{name:"Godown A",type:"Warehouse",code:"GA",parent:"",capacity:""},{name:"Rack 1",type:"Rack",code:"R1",parent:"Godown A",capacity:""},{name:"Rack 2",type:"Rack",code:"R2",parent:"Godown A",capacity:""}];
+const team = [["Demo Admin","Admin"],["Demo Manager","Manager"],["Demo Staff","Staff"],["Demo Viewer","Viewer"]];
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const round = n => Math.round(n*1000)/1000;
+const isQty = v => /^\d+(\.\d{1,3})?$/.test(String(v).trim()) && Number(v)>0;
+const isZeroOrMore = v => /^\d+(\.\d{1,3})?$/.test(String(v).trim());
+const item = id => items.find(i=>i.id===Number(id));
+const request = id => requests.find(r=>r.id===Number(id));
+const nextId = list => list.reduce((m,x)=>Math.max(m,x.id||0),0)+1;
+const amount = (n,u) => `${n} ${esc(u)}`;
+const stock = i => i.qty<=0 ? ["none","bad","Out of stock"] : i.qty<=i.min ? ["low","low","Low stock"] : ["ok","ok","In stock"];
+const chip = i => `<span class="chip ${stock(i)[1]}">${stock(i)[2]}</span>` + (i.archived?` <span class="chip grey">Archived</span>`:"");
+const STATUS = {PENDING:["info","Waiting"],APPROVED:["ok","Approved"],REJECTED:["bad","Rejected"],PARTIAL:["low","Partly given"],ISSUED:["low","Given"],CLOSED:["grey","Returned / closed"],CANCELLED:["grey","Cancelled"],PERMANENT:["info","Given permanently"]};
+const find = label => `<div class="filters"><input type="search" data-find aria-label="${label}" placeholder="${label}"></div>`;
+const hasHistory = i => moves.some(m=>m.item===i.id) || moved.some(c=>c.item===i.id) || requests.some(r=>r.item===i.id);
+const picked = new Set();
+const badge = s => `<span class="chip ${STATUS[s][0]}">${STATUS[s][1]}</span>`;
+const isOut = r => (r.status==="PARTIAL"||r.status==="ISSUED") && r.issued>r.returned;
+const loans = id => requests.filter(r=>isOut(r) && (!id || r.item===Number(id)) && (can("allRequests") || r.by===me()));
+const still = r => round(r.issued-r.returned);
+const card = (title,body,extra="") => `<section class="card"><div class="head"><h2>${title}</h2>${extra}</div>${body}</section>`;
+const empty = text => `<div class="pad muted">${text}</div>`;
+const table = (heads,rows,none) => rows.length ? `<div class="scroll"><table><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table></div>` : empty(none);
+const btn = (label,act,id="",cls="",off=false) => `<button type="button" class="btn ${cls}" data-do="${act}" data-id="${esc(id)}" ${off?"disabled":""}>${label}</button>`;
+const thumb = i => i.image ? `<img class="thumb" src="${esc(i.image)}" alt="">` : `<span class="thumb" aria-hidden="true">${esc(i.name[0]||"?")}</span>`;
+const options = (list,value,first) => (first!==undefined?`<option value="">${first}</option>`:"") + list.map(o=>{const [v,t]=Array.isArray(o)?o:[o,o];return `<option value="${esc(v)}" ${String(v)===String(value)?"selected":""}>${esc(t)}</option>`}).join("");
+
+/* ---------- stock changes: one place, so history always matches ---------- */
+function record(i,type,change,x={}){
+  i.qty = round(i.qty+change);
+  moves.unshift({id:moves.length+1,item:i.id,type,change,after:i.qty,date:today(),person:"",by:me(),project:"",department:"",location:"",reference:"",reason:"",notes:"",...x});
+}
+function newRequest(v,i){
+  const r = {id:nextId(requests),item:i.id,by:me(),person:v.person,office:!!v.office,asked:Number(v.qty),approved:null,issued:0,returned:0,status:"PENDING",project:v.project||"",department:v.department||"",location:v.location||"",needed:v.needed||"",reason:v.reason||"",notes:v.notes||"",approvalNotes:"",issuedBy:""};
+  requests.unshift(r); return r;
+}
+function give(r,n,v){
+  const i = item(r.item);
+  r.issued = round(r.issued+n); r.issuedBy = v.handled || me(); r.status = r.issued>=r.approved ? "ISSUED" : "PARTIAL";
+  record(i, r.office?"Office use":"Check out", -n, {person:r.person,by:r.issuedBy,project:r.project,department:r.department,location:r.location,reason:r.reason,notes:v.notes||"",date:v.date||today()});
+}
+function takeBack(r,n,v){
+  r.returned = round(r.returned+n);
+  if(r.status==="ISSUED" && r.returned>=r.issued) r.status="CLOSED";
+  record(item(r.item),"Return",n,{person:r.person,by:v.handled||me(),location:r.location,reason:v.reason||"",notes:v.notes||"",date:v.date||today()});
+}
+// seed: two things already out, one request waiting
+(function(){
+  const a = newRequest({person:"Yash",office:true,qty:2,location:"2nd room"},item(1)); a.status="APPROVED"; a.approved=2; give(a,2,{});
+  const b = newRequest({person:"Preet",qty:3,location:"Expo hall",project:"Expo 2026",reason:"Stall"},item(3)); b.status="APPROVED"; b.approved=3; give(b,3,{});
+  const c = newRequest({person:"Demo Staff",qty:4,project:"Stall work",reason:"Counter edge"},item(4)); c.by="Demo Staff";
+})();
+
+/* ---------- forms: every change goes fill in -> please check -> saved ---------- */
+let form = null;
+const F = (key,label,x={}) => ({key,label,type:"text",...x});
+const qtyField = (label="How many?") => F("qty",label,{mode:"decimal",required:true});
+const dateField = () => F("date","Date",{type:"date",required:true});
+const notes = () => F("notes","Notes",{type:"area",wide:true});
+const reason = required => F("reason","Reason",{type:"area",wide:true,required});
+const itemPick = () => F("item","Item",{type:"item",wide:true,required:true});
+
+// One name per line; "Name, 3" gives that person 3.
+const readPeople = v => v.names.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const own=/^(.*?)\s*,\s*(\d*\.?\d+)$/.exec(l), n=own?own[2]:v.qty; return {person:own?own[1]:l, n:isQty(n)?Number(n):0}});
+const totalOf = v => round(readPeople(v).reduce((s,p)=>s+p.n,0));
+const FORMS = {
+  assign:{title:"Give permanently",hint:"It leaves the stock and is not expected back.",verb:"Give permanently",need:"issue",
+    fields:()=>[itemPick(),F("names","Names, one per line (for another quantity write: Yash, 3)",{type:"area",wide:true,required:true}),qtyField("Each person gets"),dateField(),F("handled","Given by"),notes()],
+    start:()=>({qty:"1",names:""}), change:v=>-totalOf(v),
+    check:v=>{const p=readPeople(v); if(p.some(x=>!x.person||!x.n)) return "Every person needs a name and a quantity."; return new Set(p.map(x=>x.person.toLowerCase())).size!==p.length?"A name is written twice.":""},
+    say:(v,i)=>`Give <b>${esc(i.name)}</b> permanently:<br>${readPeople(v).map(p=>`${esc(p.person)}: <b>${amount(p.n,i.unit)}</b>`).join("<br>")}<br>Total ${amount(totalOf(v),i.unit)}.`,
+    save:(v,i)=>readPeople(v).forEach(p=>{const r=newRequest({person:p.person,qty:p.n,notes:v.notes},i);r.status="PERMANENT";r.approved=r.asked;r.issued=r.asked;r.issuedBy=v.handled||me();record(i,"Given permanently",-p.n,{person:p.person,by:r.issuedBy,notes:v.notes,date:v.date})})},
+  checkin:{title:"Check in",hint:"New stock arrived.",verb:"Check in",need:"receive",
+    fields:()=>[itemPick(),qtyField(),dateField(),F("reference","Supplier / reference"),F("handled","Received by"),F("location","Location"),notes()],
+    start:i=>({location:i?i.loc:""}), change:(v)=>Number(v.qty),
+    say:(v,i)=>`Add <b>${amount(v.qty,i.unit)}</b> of <b>${esc(i.name)}</b> to stock.`,
+    save:(v,i)=>record(i,"Check in",Number(v.qty),{by:v.handled,reference:v.reference,location:v.location,notes:v.notes,date:v.date})},
+  take:{title:"Check out",hint:"Someone needs it.",verb:"Check out",need:"issue",
+    fields:v=>[itemPick(),F("office","Where is it going?",{type:"choice",wide:true,choices:[[true,"Stays in office"],[false,"Leaves the office"]]}),qtyField(),dateField(),
+      F("person",v.office?"Issued to":"Who is taking it?",{required:true}),F("handled","Issued by"),F("location",v.office?"Room or desk":"Going to",{required:v.office}),F("project","Project"),F("department","Department"),reason(!v.office),notes()],
+    start:()=>({office:true}), change:v=>-Number(v.qty),
+    say:(v,i)=>`Give <b>${amount(v.qty,i.unit)}</b> of <b>${esc(i.name)}</b> to <b>${esc(v.person)}</b>. ${v.office?"It stays in the office":"It leaves the office"}${v.location?": "+esc(v.location):""}.`,
+    save:(v,i)=>{const r=newRequest(v,i);r.status="APPROVED";r.approved=r.asked;give(r,r.asked,v)}},
+  back:{title:"Return",hint:"Someone brought it back.",verb:"Return",need:"return",
+    fields:(v)=>[F("loan","Who is returning it?",{type:"select",wide:true,required:true,options:()=>loans(form.fixedItem).map(r=>[r.id,`${r.person} - ${still(r)} ${item(r.item).unit} of ${item(r.item).name}`])}),
+      qtyField(),dateField(),F("handled","Received by"),reason(false),notes()],
+    start:()=>({}), change:v=>Number(v.qty), subject:v=>request(v.loan)&&item(request(v.loan).item),
+    check:v=>Number(v.qty)>still(request(v.loan)) ? `${request(v.loan).person} only has ${still(request(v.loan))}.` : "",
+    say:(v,i)=>`<b>${esc(request(v.loan).person)}</b> returns <b>${amount(v.qty,i.unit)}</b> of <b>${esc(i.name)}</b>.`,
+    save:v=>takeBack(request(v.loan),Number(v.qty),v)},
+  damaged:{title:"Damaged stock",hint:"It is broken and cannot be used.",verb:"Write off",need:"writeoff",fields:()=>writeOffFields(),start:()=>({}),change:v=>-Number(v.qty),
+    say:(v,i)=>`Remove <b>${amount(v.qty,i.unit)}</b> of <b>${esc(i.name)}</b> as damaged.`, save:(v,i)=>writeOff(v,i,"Damaged")},
+  lost:{title:"Lost stock",hint:"It cannot be found.",verb:"Write off",need:"writeoff",fields:()=>writeOffFields(),start:()=>({}),change:v=>-Number(v.qty),
+    say:(v,i)=>`Remove <b>${amount(v.qty,i.unit)}</b> of <b>${esc(i.name)}</b> as lost.`, save:(v,i)=>writeOff(v,i,"Lost")},
+  fix:{title:"Fix a wrong count",hint:"Use this only when the number in the app is wrong.",verb:"Fix count",need:"adjust",
+    fields:()=>[itemPick(),F("qty","Number you actually counted",{mode:"decimal",required:true,zero:true}),dateField(),F("handled","Approved by"),reason(true),notes()],
+    start:()=>({}), change:(v,i)=>round(Number(v.qty)-i.qty),
+    check:(v,i)=>Number(v.qty)===i.qty ? "That is already the number in the app." : "",
+    say:(v,i)=>`Change the count of <b>${esc(i.name)}</b> from <b>${i.qty}</b> to <b>${esc(v.qty)}</b>.`,
+    save:(v,i)=>record(i,"Count fix",round(Number(v.qty)-i.qty),{by:v.handled,reason:v.reason,notes:v.notes,date:v.date})},
+  move:{title:"Move",hint:"All available stock moves together. An item has one storage place.",verb:"Move",need:"move",
+    fields:()=>[itemPick(),F("to","New place",{required:true,list:()=>locations.map(l=>l.name)}),dateField(),F("person","Person responsible",{required:true}),reason(true),notes()],
+    start:()=>({person:me()}), check:(v,i)=>v.to.trim()===i.loc ? "It is already there." : "",
+    say:(v,i)=>`Move all <b>${esc(i.name)}</b> from <b>${esc(i.loc||"no place")}</b> to <b>${esc(v.to)}</b>.`,
+    save:(v,i)=>{moved.unshift({item:i.id,date:v.date,from:i.loc,to:v.to.trim(),qty:i.qty,person:v.person,by:me(),reason:v.reason,notes:v.notes});i.loc=addPlace(v.to)}},
+  request:{title:"Request an item",hint:"Stock changes only when the request is approved and given.",verb:"Send request",need:"request",
+    fields:v=>[itemPick(),F("office","Where will it be used?",{type:"choice",wide:true,choices:[[true,"In office"],[false,"Outside office"]]}),qtyField(),F("person","Person requesting",{required:true}),
+      F("location",v.office?"Room or desk":"Going to",{required:v.office}),F("needed","Needed by",{type:"date"}),F("project","Project"),F("department","Department"),reason(false),notes()],
+    start:()=>({office:false,person:me()}),
+    say:(v,i)=>`Ask for <b>${amount(v.qty,i.unit)}</b> of <b>${esc(i.name)}</b> for <b>${esc(v.person)}</b>.`,
+    save:(v,i)=>newRequest(v,i)},
+  give:{title:"Give stock",hint:"You can give only part of it now.",verb:"Give",need:"issue",
+    fields:()=>[qtyField(),dateField(),F("handled","Issued by"),notes()],
+    start:(i,r)=>({qty:String(round(r.approved-r.issued))}), change:v=>-Number(v.qty),
+    check:v=>{const r=request(form.req);return Number(v.qty)>round(r.approved-r.issued)?`Only ${round(r.approved-r.issued)} left to give on this request.`:""},
+    say:(v,i)=>`Give <b>${amount(v.qty,i.unit)}</b> of <b>${esc(i.name)}</b> to <b>${esc(request(form.req).person)}</b>.`,
+    save:v=>give(request(form.req),Number(v.qty),v)}
+};
+function writeOffFields(){return [itemPick(),qtyField(),dateField(),F("person","Person"),F("handled","Recorded by"),F("project","Project"),F("department","Department"),F("location","Location"),reason(true),notes()]}
+function writeOff(v,i,type){record(i,type,-Number(v.qty),{person:v.person,by:v.handled,project:v.project,department:v.department,location:v.location,reason:v.reason,notes:v.notes,date:v.date})}
+
+function start(kind,itemId,reqId){
+  const f = FORMS[kind]; if(!f || !can(f.need)) return;
+  const r = reqId ? request(reqId) : null, i = r ? item(r.item) : item(itemId);
+  const blank = {names:"",item:i?i.id:"",qty:"",date:today(),handled:me(),person:"",reference:"",location:"",project:"",department:"",reason:"",notes:"",to:"",needed:"",loan:""};
+  form = {kind,req:r?r.id:null,fixedItem:i?i.id:null,v:{...blank,...f.start(i,r)}};
+  if(kind==="back"){ const list = r ? [r] : loans(i&&i.id); if(list.length===1){ form.v.loan=list[0].id; form.v.qty=String(still(list[0])); } }
+  drawForm();
+}
+const subject = () => { const f=FORMS[form.kind]; return f.subject ? f.subject(form.v) : form.req ? item(request(form.req).item) : item(form.v.item); };
+function control(f){
+  const v = form.v[f.key], id = `id="f-${f.key}" data-key="${f.key}"`;
+  if(f.type==="choice") return `<div class="choice">${f.choices.map(([val,text])=>`<button type="button" class="${v===val?"on":""}" aria-pressed="${v===val}" data-do="choose" data-id="${f.key}:${val}">${text}</button>`).join("")}</div>`;
+  if(f.type==="area") return `<textarea ${id}>${esc(v)}</textarea>`;
+  if(f.type==="item") return `<select ${id}>${options(items.filter(i=>!i.archived).map(i=>[i.id,`${i.name} (${i.qty} ${i.unit})`]),v,"Choose an item")}</select>`;
+  if(f.type==="select") return `<select ${id}>${options(f.options(),v,"Choose")}</select>`;
+  return `<input ${id} type="${f.type}" value="${esc(v)}" autocomplete="off" ${f.mode?`inputmode="${f.mode}"`:""} ${f.list?`list="l-${f.key}"`:""}>${f.list?`<datalist id="l-${f.key}">${options(f.list())}</datalist>`:""}`;
+}
+const fieldHtml = f => `<div class="field ${f.wide?"wide":""}"><label for="f-${f.key}">${f.label}${f.required?" *":""}</label>${control(f)}</div>`;
+function open(html){ stopCamera(); $("#layer").innerHTML=`<div class="overlay"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`; const f=$("#layer input:not([type=file]),#layer select,#layer button"); if(f) f.focus(); }
+function close(){ stopCamera(); $("#layer").innerHTML=""; form=null; }
+function drawForm(){
+  const f = FORMS[form.kind];
+  open(`<h2>${f.title}</h2><p class="muted">${f.hint}</p><div class="fields">${f.fields(form.v).map(fieldHtml).join("")}</div><div id="live"></div>
+    <div class="error" id="error" role="alert"></div><div class="foot">${btn("Cancel","close")}${btn("Continue","review","","main")}</div>`);
+  live();
+}
+function live(){
+  const f=FORMS[form.kind], i=subject(), ok = i && f.change && (isZeroOrMore(form.v.qty));
+  $("#live").innerHTML = ok ? `<div class="preview"><div><span class="muted">In stock now</span><b>${i.qty}</b></div><div><span class="muted">After saving</span><b>${round(i.qty+f.change(form.v,i))}</b></div></div>` : "";
+}
+function problem(){
+  const f=FORMS[form.kind], v=form.v;
+  for(const d of f.fields(v)){
+    const value = String(v[d.key]).trim();
+    if(d.required && !value) return `Fill in "${d.label}".`;
+    if(d.key==="qty" && !(d.zero?isZeroOrMore(value):isQty(value))) return "Type a quantity such as 3 or 2.5.";
+  }
+  const i = subject(); if(!i) return "Choose an item.";
+  const extra = f.check ? f.check(v,i) : ""; if(extra) return extra;
+  if(f.change && i.qty+f.change(v,i) < 0) return `Only ${i.qty} ${i.unit} available.`;
+  return "";
+}
+function review(){
+  const p=problem(); if(p){ $("#error").textContent=p; return; }
+  const f=FORMS[form.kind];
+  open(`<h2>Please check</h2><div class="sentence">${f.say(form.v,subject())}</div><p class="muted">This is kept in the history and cannot be deleted.</p>
+    <div class="foot">${btn("Go back","edit")}${btn("Yes, "+f.verb.toLowerCase(),"save","","main")}</div>`);
+}
+function save(){
+  if(!form || problem()) return;
+  const f=FORMS[form.kind], i=subject(), kind=form.kind;
+  f.save(form.v,i);
+  close(); render();
+  saved(kind==="request" ? "The request was sent for approval." : kind==="move" ? `<b>${esc(i.name)}</b> is now kept in ${esc(i.loc)}.` : `<b>${esc(i.name)}</b>: ${amount(i.qty,i.unit)} in stock.`);
+}
+const saved = text => open(`<div style="text-align:center"><div class="tick">✓</div><h2>Saved</h2><p>${text}</p></div><div class="foot">${btn("Done","close","","main")}</div>`);
+const notice = (title,text) => open(`<h2>${title}</h2><p>${text}</p><div class="foot">${btn("OK","close","","main")}</div>`);
+let pending = null;
+function ask(title,text,yes,run){ pending=run; open(`<h2>${title}</h2><p>${text}</p><div class="foot">${btn("Cancel","close")}${btn(yes,"yes","","main")}</div>`); }
+
+/* ---------- a place typed anywhere joins the Locations list ---------- */
+function addPlace(name){
+  const n=String(name||"").trim(); if(!n) return "";
+  const known=locations.find(l=>l.name.toLowerCase()===n.toLowerCase());
+  if(known) return known.name;
+  locations.push({name:n,type:"Room",code:"",parent:"",capacity:""}); return n;
+}
+
+/* ---------- item add / edit ---------- */
+let editing = null;
+function itemForm(id,code=""){
+  if(!can("manage")) return;
+  const i = item(id);
+  editing = {id:i?i.id:null,image:i?i.image:""};
+  const v = i || {code,name:"",description:"",cat:"",unit:"piece",min:0,project:"",notes:"",sku:"",cost:"",price:"",loc:""};
+  const t = (key,label,value,x="") => `<div class="field"><label for="i-${key}">${label}</label><input id="i-${key}" value="${esc(value)}" autocomplete="off" ${x}></div>`;
+  open(`<h2>${i?"Edit item":"Add item"}</h2><p class="muted">${i?"Stock and location have their own buttons, so each change is recorded.":"Later stock changes are recorded in the history."}</p>
+    <div class="fields">${t("code","Barcode (scan, type, or leave empty)",v.code)}${t("name","Item name *",v.name)}
+    <div class="field wide"><label for="i-photo">Product photo</label><input type="file" id="i-photo" accept="image/png,image/jpeg,image/webp">${editing.image?`<p><img class="photo" id="i-shown" src="${esc(editing.image)}" alt="Product photo"> ${btn("Remove photo","nophoto")}</p>`:""}</div>
+    <div class="field wide"><label for="i-description">Description / specification</label><textarea id="i-description">${esc(v.description)}</textarea></div>
+    ${t("cat","Category",v.cat,'list="i-cats"')}<datalist id="i-cats">${options(categories.map(c=>c.name))}</datalist>
+    ${t("unit","Unit *",v.unit,'list="i-units"')}<datalist id="i-units">${options(["piece","box","metre","kg","litre","set","roll","sheet"])}</datalist>
+    ${i?"":t("opening","Opening quantity *","0",'inputmode="decimal"')}${t("min","Warn me when stock reaches *",v.min,'inputmode="decimal"')}
+    ${i?"":t("loc","Storage location",v.loc)}${t("project","Project",v.project)}${t("sku","SKU (optional)",v.sku)}${t("cost","Cost price (optional)",v.cost,'inputmode="decimal"')}${t("price","Selling price (optional)",v.price,'inputmode="decimal"')}
+    <div class="field wide"><label for="i-notes">Notes</label><textarea id="i-notes">${esc(v.notes)}</textarea></div></div>
+    <div class="error" id="error" role="alert"></div><div class="foot">${btn("Cancel","close")}${btn("Save item","saveitem","","main")}</div>`);
+}
+function saveItem(){
+  const get = k => $("#i-"+k) ? $("#i-"+k).value.trim() : "";
+  const fail = m => { $("#error").textContent=m; };
+  const i = item(editing.id), name=get("name"), unit=get("unit"), min=get("min"), code=get("code");
+  if(!name || !unit) return fail("Fill in the name and unit.");
+  if(!isZeroOrMore(min)) return fail("The warning level must be 0 or more.");
+  if(!i && !isZeroOrMore(get("opening"))) return fail("The opening quantity must be 0 or more.");
+  if(["cost","price"].some(k=>get(k) && !isZeroOrMore(get(k)))) return fail("A price must be a number.");
+  if(code && items.some(x=>x!==i && x.code.toLowerCase()===code.toLowerCase())) return fail("Another item already has this barcode.");
+  const data = {name,unit,min:Number(min),code,image:editing.image,description:get("description"),cat:get("cat"),project:get("project"),notes:get("notes"),sku:get("sku"),cost:get("cost"),price:get("price")};
+  if(data.cat && !categories.some(c=>c.name===data.cat)) categories.push({name:data.cat,color:"#5b6b63"});
+  let target = i;
+  if(i) Object.assign(i,data);
+  else { target = make(nextId(items),name,code,unit,Number(get("opening")),data.min,get("loc"),data.cat,data); target.by=me(); items.push(target); target.loc=addPlace(target.loc); }
+  close(); history.replaceState(null,"","#item/"+target.id); render(); saved(`<b>${esc(name)}</b> is saved.`);
+}
+function generate(ids){
+  let n = items.reduce((m,x)=>{const d=/^MS-(\d+)$/.exec(x.code);return d?Math.max(m,Number(d[1])):m},0);
+  ids.forEach(id=>{const i=item(id); if(i && !i.code) i.code="MS-"+String(++n).padStart(6,"0")});
+}
+
+/* ---------- screens ---------- */
+const filters = {search:"",cat:"",loc:"",stock:"",archived:false,type:"",from:"",to:"",status:""};
+function actionCards(i){
+  const has = loans(i&&i.id).length, id = i?i.id:"";
+  const a = (kind,need,cls,title,help,off) => can(need) ? `<button class="act ${cls}" data-do="${kind}" data-id="${id}" ${off?"disabled":""}><b>${title}</b><span>${help}</span></button>` : "";
+  const html = a("checkin","receive","in","+ Check in","New stock arrived") + a("take","issue","out","− Check out","Someone needs it",i&&i.qty<=0)
+    + a("back","return","back","↩ Return","Someone brought it back",!has) + a("move","move","move","⇄ Move","Change storage place")
+    + a("assign","issue","move","★ Give permanently","Not coming back",i&&i.qty<=0)
+    + a("request","request","info","✋ Request","Ask for an item");
+  return html ? `<div class="grid">${html}</div>` : "";
+}
+const manyButtons = () => {
+  const html = (can("receive")?`<a class="btn" href="#bulk/in">Check in many items</a>`:"") + (can("issue")?`<a class="btn" href="#bulk/out">Check out many items</a>`:"");
+  return html ? `<div class="btns">${html}</div>` : "";
+};
+function itemRow(i,pick){
+  return `<div class="row">${pick===true?`<input type="checkbox" class="pick" data-pick="${i.id}" aria-label="Select ${esc(i.name)}" ${picked.has(i.id)?"checked":""}>`:""}${thumb(i)}<div class="grow"><a class="name" href="#item/${i.id}">${esc(i.name)}</a><div class="muted">${esc(i.code||"No barcode yet")} · ${esc(i.cat||"No category")} · ${esc(i.loc||"No place")}</div></div>
+    ${chip(i)}<div class="qty">${amount(i.qty,i.unit)}</div>
+    ${!i.archived&&can("receive")?btn("Check in","checkin",i.id):""}${!i.archived&&can("issue")?btn("Check out","take",i.id,"",i.qty<=0):""}${!i.archived&&!can("issue")&&can("request")?btn("Request","request",i.id):""}
+    <details class="more"><summary class="btn" aria-label="More actions for ${esc(i.name)}">More ▾</summary><div class="menu">${can("manage")?btn("Edit","edit",i.id)+btn(i.archived?"Restore":"Archive","archive",i.id):""}<a class="btn" href="#labels/${i.id}">Print label</a></div></details></div>`;
+}
+function loanRow(r){
+  const i=item(r.item);
+  return `<div class="row loan"><div class="grow"><b>${esc(r.person)}</b> has ${amount(still(r),i.unit)} of <a class="name" href="#item/${i.id}">${esc(i.name)}</a>
+    <div class="muted">${r.office?"In office":"Outside office"}${r.location?": "+esc(r.location):""} · given by ${esc(r.issuedBy)}</div></div>
+    ${can("return")?btn("Return","backreq",r.id):""}</div>`;
+}
+const moveTable = (rows,showItem=true) => table(["Date","What","Change","Left","Person / project","Place","Done by","Details"],
+  rows.map(m=>[m.date,`<b>${m.type}</b>${showItem?`<div class="muted">${esc(item(m.item).name)}</div>`:""}`,`<span class="chip ${m.change>0?"ok":"low"}">${m.change>0?"+":""}${m.change}</span>`,m.after,
+    esc([m.person,m.project,m.department].filter(Boolean).join(" · ")||"—"),esc(m.location||"—"),esc(m.by),esc([m.reference,m.reason,m.notes].filter(Boolean).join(" · ")||"—")]),"Nothing has happened yet.");
+const placeTable = rows => table(["Date","Item","From","To","Quantity","Responsible","Changed by","Reason"],
+  rows.map(c=>[c.date,esc(item(c.item).name),esc(c.from||"—"),esc(c.to),c.qty,esc(c.person),esc(c.by),esc([c.reason,c.notes].filter(Boolean).join(" · "))]),"Nothing has been moved yet.");
+function requestTable(rows){
+  return table(["Item","Requested by","Asked","Approved","Given / returned","Needed by","Status",""], rows.map(r=>{
+    const i=item(r.item), open_=r.status==="APPROVED"||r.status==="PARTIAL", out=r.status==="PARTIAL"||r.status==="ISSUED";
+    const b = (r.status==="PENDING"&&can("approve")?btn("Review","decide",r.id,"main"):"")
+      + (open_&&can("issue")?btn("Give","give",r.id,"main"):"") + (out&&still(r)>0&&can("return")?btn("Return","backreq",r.id):"")
+      + (out&&can("issue")?btn("Close","closereq",r.id):"")
+      + ((r.status==="PENDING"||r.status==="APPROVED")&&(can("approve")||r.by===me())?btn("Cancel","cancelreq",r.id):"");
+    return [`<a href="#item/${i.id}">${esc(i.name)}</a>`,`${esc(r.person)}<div class="muted">${esc([r.office?"In office":"Outside",r.project,r.department,r.location].filter(Boolean).join(" · "))}</div>`,
+      amount(r.asked,i.unit),r.approved??"—",`${r.issued} / ${r.returned}${r.issuedBy?`<div class="muted">by ${esc(r.issuedBy)}</div>`:""}`,r.needed||"—",
+      badge(r.status)+(r.approvalNotes?`<div class="muted">${esc(r.approvalNotes)}</div>`:""),`<div style="display:flex;gap:6px">${b}</div>`];
+  }),"No requests.");
+}
+const visibleRequests = () => requests.filter(r=>can("allRequests")||r.by===me());
+const denied = `<p class="muted">Your role does not include this screen.</p>`;
+
+const views = {
+  home(){
+    const live = items.filter(i=>!i.archived), low=live.filter(i=>stock(i)[0]==="low"), none=live.filter(i=>stock(i)[0]==="none");
+    const totals = {}; live.forEach(i=>totals[i.unit]=round((totals[i.unit]||0)+i.qty));
+    const stat=(title,n,href,f="")=>`<a class="stat" href="${href}" ${f?`data-do="stockfilter" data-id="${f}"`:""}><span class="muted">${title}</span><b>${n}</b></a>`;
+    return `<h1>What do you want to do?</h1><p class="sub">Pick an action, or just scan a barcode.</p>${actionCards()}${manyButtons()}
+      <div class="grid">${stat("Total items",live.length,"#items","all")}${stat("Low stock",low.length,"#items","low")}${stat("Out of stock",none.length,"#items","none")}
+      ${stat("Waiting requests",visibleRequests().filter(r=>r.status==="PENDING").length,"#requests")}${stat("Active places",locations.length,"#locations")}
+      ${stat("Received today",moves.filter(m=>m.type==="Check in"&&m.date===today()).length,"#history")}</div>
+      ${card("Total available quantity",`<div class="pad"><dl>${Object.entries(totals).map(([u,n])=>`<div><dt>${esc(u)}</dt><dd>${n}</dd></div>`).join("")}</dl></div>`)}
+      ${card("Needs attention",[...none,...low].map(i=>itemRow(i)).join("")||empty("All stock is fine."))}
+      ${card("With people now",loans().map(loanRow).join("")||empty("Nothing is out."))}
+      ${can("history")?card("Recently issued",moveTable(moves.filter(m=>m.type==="Check out"||m.type==="Office use").slice(0,5)))+card("Recent activity",moveTable(moves.slice(0,5))):""}`;
+  },
+  items(){
+    return `<h1>Items</h1><p class="sub">Everything in stock, and where it is kept.</p>
+      <div class="filters"><input type="search" data-filter="search" aria-label="Search items" placeholder="Search name or barcode" value="${esc(filters.search)}">
+      <select data-filter="cat" aria-label="Category">${options(categories.map(c=>c.name),filters.cat,"All categories")}</select>
+      <select data-filter="loc" aria-label="Location">${options(locations.map(l=>l.name),filters.loc,"All places")}</select>
+      <select data-filter="stock" aria-label="Stock">${options([["ok","In stock"],["low","Low stock"],["none","Out of stock"]],filters.stock,"Any stock")}</select>
+      ${btn(filters.archived?"Showing archived":"Show archived","archived","",filters.archived?"main":"")}</div>${manyButtons()}<div id="pickbar">${pickBar()}</div><div id="list">${views.list()}</div>`;
+  },
+  list(){
+    const q=filters.search.trim().toLowerCase();
+    const list=items.filter(i=>i.archived===filters.archived && (!q||(i.name+" "+i.code+" "+i.sku).toLowerCase().includes(q)) && (!filters.cat||i.cat===filters.cat) && (!filters.loc||i.loc===filters.loc) && (!filters.stock||stock(i)[0]===filters.stock));
+    return card(`${list.length} items`,list.map(i=>itemRow(i,can("manage"))).join("")||empty("No items match."),can("manage")?btn("Add item","add","","main"):"");
+  },
+  item(id){
+    const i=item(id); if(!i) return views.items();
+    const own=moves.filter(m=>m.item===i.id), sum=t=>round(own.filter(m=>t.includes(m.type)).reduce((s,m)=>s+Math.abs(m.change),0));
+    const fixed=round(own.filter(m=>m.type==="Count fix").reduce((s,m)=>s+m.change,0));
+    const held=office=>round(loans(i.id).filter(r=>r.office===office).reduce((s,r)=>s+still(r),0));
+    const facts=[["Opening",i.opening],["Received",sum(["Check in"])],["Issued",sum(["Check out","Office use","Given permanently"])],["Given permanently",sum(["Given permanently"])],["Returned",sum(["Return"])],["In office use",held(true)],["Outside office",held(false)],
+      ["Damaged",sum(["Damaged"])],["Lost",sum(["Lost"])],["Count fixes",fixed],["Warn me at",i.min],["Barcode",i.code||"—"],["Category",i.cat||"—"],["Kept in",i.loc||"—"],["Project",i.project||"—"],["SKU",i.sku||"—"],["Cost price",i.cost||"—"],["Selling price",i.price||"—"],["Added by",i.by]];
+    const more = !i.archived ? (can("writeoff")?btn("Damaged","damaged",i.id)+btn("Lost","lost",i.id):"")+(can("adjust")?btn("Fix a wrong count","fix",i.id):"") : "";
+    const usage={}; requests.filter(r=>r.item===i.id&&r.issued>0).forEach(r=>{const k=[r.person,r.project,r.department].join("|");usage[k]??={r,issued:0,returned:0};usage[k].issued=round(usage[k].issued+r.issued);usage[k].returned=round(usage[k].returned+r.returned)});
+    return `<p><a href="#items">← All items</a></p><h1>${esc(i.name)}</h1><p class="sub">${esc(i.description||"No description")}</p>
+      ${i.archived?"":actionCards(i)}
+      <div class="btns">${more}${i.code?`<a class="btn" href="#labels/${i.id}">Print labels</a>`:can("manage")?btn("Generate barcode","barcode",i.id):""}${can("manage")?btn("Edit","edit",i.id)+btn(i.archived?"Restore":"Archive","archive",i.id,"danger")+btn("Delete","delitem",i.id,"danger"):""}</div>
+      <section class="card"><div class="pad" style="display:flex;gap:28px;flex-wrap:wrap">
+        <div>${i.image?`<img class="photo" src="${esc(i.image)}" alt="Photo of ${esc(i.name)}"><br>`:""}<span class="muted">Available now</span><div class="big">${i.qty}</div>${esc(i.unit)} ${chip(i)}</div>
+        <dl>${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>${i.notes?`<div class="pad muted">Notes: ${esc(i.notes)}</div>`:""}</section>
+      ${loans(i.id).length?card("Who has it now",loans(i.id).map(loanRow).join("")):""}
+      ${requests.some(r=>r.item===i.id&&r.status==="PERMANENT"&&(can("allRequests")||r.by===me()))?card("Given permanently",table(["Person","Quantity","Given by","Notes"],requests.filter(r=>r.item===i.id&&r.status==="PERMANENT"&&(can("allRequests")||r.by===me())).map(r=>[esc(r.person),amount(r.issued,i.unit),esc(r.issuedBy),esc(r.notes||"—")]),"")):""}
+      ${can("history")?card("Movement history",moveTable(own,false))+card("Location history",placeTable(moved.filter(c=>c.item===i.id))):""}
+      ${card(can("allRequests")?"Related requests":"Your requests",requestTable(visibleRequests().filter(r=>r.item===i.id)))}
+      ${can("history")?card("Usage by person and project",table(["Person","Project / department","Issued","Returned"],Object.values(usage).map(u=>[esc(u.r.person),esc([u.r.project,u.r.department].filter(Boolean).join(" · ")||"—"),u.issued,u.returned]),"Not issued yet.")):""}`;
+  },
+  out(){ return `<h1>Who has what</h1><p class="sub">Everything that has not come back yet.</p>${find("Search by person or item")}${card("Out now",loans().map(loanRow).join("")||empty("Nothing is out."))}`; },
+  requests(){
+    const list=visibleRequests().filter(r=>!filters.status||r.status===filters.status);
+    return `<h1>Requests</h1><p class="sub">${can("approve")?"Approve, give and take back stock.":"Requests for items from stock."}</p>
+      <div class="filters"><select data-filter="status" aria-label="Status">${options(Object.entries(STATUS).map(([k,v])=>[k,v[1]]),filters.status,"All statuses")}</select></div>
+      ${card("Requests",requestTable(list),can("request")?btn("New request","request","","main"):"")}`;
+  },
+  history(){
+    if(!can("history")) return `<h1>History and reports</h1>${denied}`;
+    const rows=moves.filter(m=>(!filters.type||m.type===filters.type)&&(!filters.from||m.date>=filters.from)&&(!filters.to||m.date<=filters.to));
+    return `<h1>History and reports</h1><p class="sub">Every stock change, in order. Nothing is deleted.</p>
+      <div class="filters"><select data-filter="type" aria-label="Type">${options(["Check in","Check out","Office use","Given permanently","Return","Damaged","Lost","Count fix"],filters.type,"All types")}</select>
+      <input type="date" data-filter="from" aria-label="From date" value="${filters.from}"><input type="date" data-filter="to" aria-label="To date" value="${filters.to}"></div>
+      ${can("reports")?card("Download reports (CSV)",`<div class="pad"><div class="btns" style="margin:0">${[["movements","Movements (dates above)"],["requests","Requests"],["places","Location changes (dates above)"],["stock","Current stock"],["lowstock","Low and out of stock"]].map(([k,t])=>btn(t,"report",k)).join("")}</div></div>`):""}
+      ${find("Search history and location changes")}${card("Stock movements",moveTable(rows))}${card("Location changes",placeTable(moved))}`;
+  },
+  labels:labelsView,
+  categories(){
+    return `<h1>Categories</h1><p class="sub">Group similar items.</p>${find("Search categories")}${card("Categories",categories.map(c=>{const n=items.filter(i=>i.cat===c.name).length;return `<div class="row"><span style="width:14px;height:14px;border-radius:4px;background:${esc(c.color)}"></span><div class="grow"><b>${esc(c.name)}</b><div class="muted">${n} items</div></div>
+      ${can("manage")?btn("Edit","category",c.name)+btn("Delete","delcategory",c.name,"danger",n>0):""}</div>`}).join(""),can("manage")?btn("Add category","category","","main"):"")}`;
+  },
+  locations(){
+    return `<h1>Locations</h1><p class="sub">Warehouses, rooms, racks and shelves.</p>${find("Search locations")}${card("Locations",table(["Name","Type","Code","Inside","Capacity","Items",""],locations.map(l=>{const n=items.filter(i=>i.loc===l.name).length;return [`<b>${esc(l.name)}</b>`,esc(l.type),esc(l.code||"—"),esc(l.parent||"—"),esc(l.capacity||"—"),n,can("manage")?btn("Edit","location",l.name)+" "+btn("Delete","dellocation",l.name,"danger",n>0):""]}),"No locations."),can("manage")?btn("Add location","location","","main"):"")}`;
+  },
+  count(){
+    if(!can("adjust")) return `<h1>Stock count</h1>${denied}`;
+    const list=items.filter(i=>!i.archived&&(!filters.loc||i.loc===filters.loc));
+    return `<h1>Stock count</h1><p class="sub">Count what is on the shelf. The app shows the differences before fixing them.</p>
+      <div class="filters"><select data-filter="loc" aria-label="Location">${options(locations.map(l=>l.name),filters.loc,"All places")}</select></div>
+      ${find("Search the count")}${card(countTitle(),list.map(i=>`<div class="row"><div class="grow"><b>${esc(i.name)}</b><div class="muted">${esc(i.loc||"No place")} · app says ${amount(i.qty,i.unit)}</div></div><input style="width:130px" inputmode="decimal" data-count="${i.id}" value="${esc(org.draft[i.id]||"")}" aria-label="Counted ${esc(i.name)}" placeholder="Counted"></div>`).join("")||empty("No items here."),btn("Save for later","countsave")+btn("Discard","countclear")+btn("Check differences","countcheck","","main"))}
+      ${card("Past counts",table(["Date","Items checked","Differences","By"],counts.map(c=>[c.date,c.checked,c.differences,esc(c.by)]),"No counts yet."))}`;
+  },
+  settings(){
+    if(!can("settings")) return `<h1>Settings</h1>${denied}`;
+    return `<h1>Settings</h1><p class="sub">Organisation, team, notifications and security.</p>
+      ${card("Organisation",`<div class="pad fields" style="margin:0"><div class="field"><label for="s-name">Organisation name</label><input id="s-name" value="${esc(org.name)}"></div>
+        <div class="field"><label for="s-mode">Mode</label><select id="s-mode">${options(["Household","Workshop / Business","Both"],org.mode)}</select></div></div>`,btn("Save","saveorg","","main"))}
+      ${card("Join code",`<div class="pad"><div class="big" id="joincode">${org.join}</div><p class="muted">A new person types this when creating an account.</p><div class="btns" style="margin:0">${btn("Copy","copycode")}${btn("Make a new code","newjoin")}</div></div>`)}
+      ${card("Team",table(["Name","Role",""],team.map(([n,r])=>[esc(n),r,n===me()?"You":btn("Remove","removeuser",n,"danger")]),"No members."),btn("Invite member","invite"))}
+      ${card("Notifications",`<div class="pad"><label><input type="checkbox" data-org="notifyLow" ${org.notifyLow?"checked":""}> Low stock</label><br><label><input type="checkbox" data-org="notifyRequest" ${org.notifyRequest?"checked":""}> New request</label><p class="muted">Design only. The real app does not send messages yet.</p></div>`)}
+      ${card("Security",`<div class="pad">${btn("Change password","password")}</div>`)}`;
+  },
+  admin(){
+    if(!can("settings")) return `<h1>Admin panel</h1>${denied}`;
+    const members = o => o===org?team:o.data[6], count = (o,n,live) => o===org?live.length:o.data[n].length;
+    const sum = (n,live) => orgs.reduce((s,o)=>s+count(o,n,live),0);
+    return `<h1>Admin panel</h1><p class="sub">For the person who runs all organisations.</p>
+      <div class="grid">${[["Organisations",orgs.length],["Users",sum(6,team)],["Products",sum(0,items)],["Locations",sum(5,locations)]].map(([t,n])=>`<div class="stat"><span class="muted">${t}</span><b>${n}</b></div>`).join("")}</div>
+      ${card("Organisations",table(["Name","Mode","Members",""],orgs.map((o,k)=>[esc(o.name)+(o===org?' <span class="chip ok">Viewing</span>':""),esc(o.mode),members(o).length,
+        `<div style="display:flex;gap:6px">${btn("View","vieworg",k,"",o===org)}${btn("Edit","editorg",k)}${btn("Delete","delorg",k,"danger",o===org)}</div>`]),""),btn("Create organisation","neworg","","main"))}
+      ${card(`Users in ${esc(org.name)}`,table(["User","Role",""],team.map(([n,r])=>[esc(n),r,n===me()?"You":btn("Remove","removeuser",n,"danger")]),"No users."),btn("Add user","adduser","","main"))}`;
+  },
+  guide(){
+    const sw=(c,bg,t)=>`<div style="background:${bg};color:${c};border-radius:10px;padding:14px;font-weight:600">${t}</div>`;
+    return `<h1>Design guide</h1><p class="sub">Easy to use, hard to make a mistake.</p>
+      ${card("One colour for one meaning",`<div class="pad"><div class="grid">${sw("#fff","#15803d","Main button")}${sw("#15803d","#e8f6ed","Stock comes in")}${sw("#b45309","#fdf2e3","Goes out / low")}${sw("#1d4ed8","#e8eefd","Return / request")}${sw("#6d28d9","#f1eafd","Move")}${sw("#b91c1c","#fdecec","Out of stock / error")}</div></div>`)}
+      ${card("Where everything went",table(["In the app today","In this design"],[["Dashboard, Inventory overview","Home"],["Products, Items","Items"],["Check In, Stock In","Check in"],["Check Out, Office use","Check out"],["Transfers, Change location","Move"],["Adjust","Fix a wrong count"],["Audits","Stock count"],["Reports, History","History and reports"],["Label Center, Print Labels","Print labels"],["Scan Barcode","Scan box and Camera scan on top of every screen"],["Check In / Out of several products","Check in many / Check out many"],["Delete product","Delete (only when it has no history), or Archive"],["Sign in, Sign up, Sign out","Sign-in screen and Sign out button"]],""))}
+      ${card("Safety rules",`<div class="pad"><ul><li>Stock now and after are shown before saving.</li><li>A "Please check" screen repeats every stock change.</li><li>Buttons that cannot work are greyed out.</li><li>Each role sees only its own buttons. Try the role box at the top right.</li></ul></div>`)}`;
+  }
+};
+const counts = [];
+
+/* ---------- labels ---------- */
+const SHEETS = [[3,7,63.5,38.1,2.5],[3,8,70,37,0],[2,7,99.1,38.1,2.5],[4,10,48.5,25.4,0],[5,13,38.1,21.2,2.5]];
+const sheetOf = ([columns,rows,width,height,gapX]) => ({width,height,columns,rows,gapX,gapY:0,right:0,down:0});
+const lab = {sheet:sheetOf(SHEETS[0]),preset:0,start:"1",place:true,search:"",chosen:[],opened:"",places:[],type:"code128",name:true,sku:true};
+const printable = code => !!code && (lab.type!=="ean13" || /^\d{13}$/.test(code));
+const placeOf = name => locations.find(l=>l.name===name);
+const placeCopies = () => lab.places.map(p=>{const l=placeOf(p.name);return l&&printable(l.code||l.name)&&/^\d{1,4}$/.test(p.copies)?Number(p.copies):0});
+const SIZES = [["width","Label width"],["height","Label height"],["columns","Across"],["rows","Down"],["gapX","Gap across"],["gapY","Gap down"],["right","Move right"],["down","Move down"]];
+const perPage = () => lab.sheet.columns*lab.sheet.rows;
+function sheetProblem(){
+  const s=lab.sheet;
+  if(!(s.width>0&&s.height>0&&Number.isInteger(s.columns)&&Number.isInteger(s.rows)&&s.columns>0&&s.rows>0&&s.gapX>=0&&s.gapY>=0&&Number.isFinite(s.right)&&Number.isFinite(s.down))) return "Fill in every size.";
+  if(s.columns*s.width+(s.columns-1)*s.gapX>210 || s.rows*s.height+(s.rows-1)*s.gapY>297) return "These labels do not fit on A4.";
+  const start=Number(lab.start);
+  return Number.isInteger(start)&&start>=1&&start<=perPage() ? "" : `Start at a sticker from 1 to ${perPage()}.`;
+}
+function copies(){
+  const fill=lab.chosen.filter(c=>c.copies==="fill"&&printable(item(c.id).code));
+  const stockCount=i=>Number.isInteger(i.qty)&&i.qty>0&&!["metre","kg","litre"].includes(i.unit)?i.qty:1;
+  const fixed=lab.chosen.map(c=>{const i=item(c.id);return !printable(i.code)?0:c.copies==="fill"?null:c.copies==="stock"?stockCount(i):/^\d{1,4}$/.test(c.copies)?Number(c.copies):0});
+  if(!fill.length) return fixed;
+  const size=sheetProblem()?1:perPage(), used=(Number(lab.start)-1||0)+fixed.reduce((s,n)=>s+(n||0),0)+placeCopies().reduce((s,n)=>s+n,0);
+  let free=(size-used%size)%size; if(free<fill.length) free+=size;
+  let k=0; return fixed.map(n=>n===null?Math.floor(free/fill.length)+(k++<free%fill.length?1:0):n);
+}
+// The same bars as the real app: one unit per bar width, with the blank edges a scanner needs.
+function bars(code){
+  try{
+    const out={}; window.JsBarcode(out,String(code),{format:lab.type==="ean13"?"EAN13":"CODE128"});
+    const data=out.encodings.map(p=>p.data||"").join(""), units=data.length+20;
+    const path=[...data.matchAll(/1+/g)].map(r=>`M${r.index+10} 0h${r[0].length}v1h-${r[0].length}z`).join("");
+    return `<svg class="bars" viewBox="0 0 ${units} 1" preserveAspectRatio="none" style="width:${units*Math.min((lab.sheet.width-2)/units,.5)}mm"><path d="${path}" fill="#000"/></svg>`;
+  }catch{ return `<div>No barcode can be made for this code</div>`; }
+}
+function pagesHtml(){
+  const s=lab.sheet, n=copies(), m=placeCopies(), art=code=>lab.type==="qr"?`<div class="qr"></div>`:bars(code);
+  const face=(title,code,extra)=>`${lab.name?`<b>${esc(title)}</b>`:""}${art(code)}${lab.sku?esc(code)+extra:""}`;
+  const all=[...Array(Number(lab.start)-1).fill(null),
+    ...lab.chosen.flatMap((c,x)=>{const i=item(c.id);return Array(n[x]).fill(face(i.name,i.code,(i.sku?" · "+esc(i.sku):"")+(lab.place&&i.loc?" · "+esc(i.loc):"")))}),
+    ...lab.places.flatMap((p,x)=>{const l=placeOf(p.name);return l?Array(m[x]).fill(face(l.name,l.code||l.name,"")):[]})];
+  const left=(210-s.columns*s.width-(s.columns-1)*s.gapX)/2+s.right, top=(297-s.rows*s.height-(s.rows-1)*s.gapY)/2+s.down, size=perPage();
+  return Array.from({length:Math.ceil(all.length/size)},(_,p)=>`<div class="page">${all.slice(p*size,(p+1)*size).map((text,k)=>text!==null?`<div class="label" style="left:${left+(k%s.columns)*(s.width+s.gapX)}mm;top:${top+Math.floor(k/s.columns)*(s.height+s.gapY)}mm;width:${s.width}mm;height:${s.height}mm">${text}</div>`:"").join("")}</div>`);
+}
+function labelsView(id){
+  if(id && lab.opened!==id && item(id)){ lab.opened=id; if(!lab.chosen.some(c=>c.id===Number(id))) lab.chosen.push({id:Number(id),copies:"stock"}); }
+  return `<h1>Print labels</h1><p class="sub">Choose items or locations, pick the sticker sheet, then print. Code 128 and EAN-13 bars can be scanned. The QR picture is only a sample.</p>
+    <div class="filters"><input type="search" data-lab="search" aria-label="Search items to label" placeholder="Search name or barcode" value="${esc(lab.search)}">${btn("Add all shown","labaddall")}</div>
+    <div class="split"><div>${card("1. Choose items",`<div id="labfound">${labFound()}</div>`)}<div id="labchosen">${labChosen()}</div></div>
+    <div>${card("3. Sticker sheet",`<div class="pad"><select data-lab="preset" aria-label="Sticker sheet">${options([...SHEETS.map((s,k)=>[k,`${s[0]*s[1]} per page (${s[2]} × ${s[3]} mm)`]),["custom","My own size"]],lab.preset)}</select>
+      <div class="fields">${SIZES.map(([k,t])=>`<div class="field"><label for="z-${k}">${t} ${k==="columns"||k==="rows"?"":"(mm)"}</label><input id="z-${k}" data-size="${k}" inputmode="decimal" value="${Number.isNaN(lab.sheet[k])?"":lab.sheet[k]}"></div>`).join("")}
+      <div class="field"><label for="z-start">Start at sticker number</label><input id="z-start" data-lab="start" inputmode="numeric" value="${esc(lab.start)}"></div>
+      <div class="field"><label for="z-type">Barcode type</label><select id="z-type" data-lab="type">${options([["code128","Code 128"],["qr","QR code (sample only)"],["ean13","EAN-13"]],lab.type)}</select></div>
+      <div class="field wide"><label><input type="checkbox" data-lab="name" ${lab.name?"checked":""}> Show the name</label><br><label><input type="checkbox" data-lab="sku" ${lab.sku?"checked":""}> Show the code and SKU</label><br><label><input type="checkbox" data-lab="place" ${lab.place?"checked":""}> Show the storage location</label></div></div></div>`)}
+    <div id="labpreview">${labPreview()}</div></div></div>`;
+}
+const labMatches = () => items.filter(i=>!i.archived&&(i.name+" "+i.code).toLowerCase().includes(lab.search.toLowerCase()));
+const labFound = () => labMatches().map(i=>`<div class="row"><div class="grow"><b>${esc(i.name)}</b><div class="muted">${esc(i.code||"No barcode yet")}</div></div>${btn("Add","labadd",i.id,"",lab.chosen.some(c=>c.id===i.id))}</div>`).join("")+locations.filter(l=>l.name.toLowerCase().includes(lab.search.toLowerCase())).map(l=>`<div class="row"><div class="grow"><b>${esc(l.name)}</b><div class="muted">Location · ${esc(l.code||l.name)}</div></div>${btn("Add","labplace",l.name,"",lab.places.some(p=>p.name===l.name))}</div>`).join("")||empty("Nothing found.");
+function labChosen(){
+  const n=copies(), missing=lab.chosen.filter(c=>!item(c.id).code);
+  const notEan=lab.type==="ean13" ? lab.chosen.filter(c=>item(c.id).code&&!printable(item(c.id).code)).length+lab.places.length : 0;
+  return card("2. Labels to print",(notEan?`<div class="row low"><div class="grow">EAN-13 needs a 13-digit number. ${notEan} will not print.</div></div>`:"")+(lab.chosen.length?`<div class="row">${btn("Match stock","labset","stock")}${btn("Fill the page","labset","fill")}${btn("1 each","labset","1")}</div>`:lab.places.length?"":empty("Add items or locations from the list."))
+    +(missing.length?`<div class="row low"><div class="grow">${missing.length} without a barcode, so no label is printed.</div>${can("manage")?btn("Generate barcodes","labgen"):"Ask an admin."}</div>`:"")
+    +lab.chosen.map((c,x)=>{const i=item(c.id);return `<div class="row"><div class="grow"><b>${esc(i.name)}</b><div class="muted">${amount(i.qty,i.unit)} available</div></div><input style="width:90px" data-copies="${i.id}" inputmode="numeric" maxlength="4" aria-label="Copies of ${esc(i.name)}" value="${c.copies==="stock"||c.copies==="fill"?n[x]:esc(c.copies)}">${btn("Remove","labremove",i.id)}</div>`}).join("")
+    +lab.places.map(p=>`<div class="row"><div class="grow"><b>${esc(p.name)}</b><div class="muted">Location label</div></div><input style="width:90px" data-placecopies="${esc(p.name)}" inputmode="numeric" maxlength="4" aria-label="Copies of ${esc(p.name)}" value="${esc(p.copies)}">${btn("Remove","labunplace",p.name)}</div>`).join(""));
+}
+function labPreview(){
+  const total=[...copies(),...placeCopies()].reduce((a,b)=>a+b,0), p=sheetProblem()||(total>2000?"Print at most 2000 labels at a time.":"");
+  const pages=!p&&total?pagesHtml():[];
+  return card(pages.length>1?`Preview (page 1 of ${pages.length})`:"Preview",`<div class="pad">${p?`<p class="error">${p}</p>`:pages.length?`<div class="sheet"><div class="screen-scale">${pages[0]}</div></div><p class="muted">Print on A4 at 100% scale, and test on plain paper first.</p>`:`<p class="muted">The first page appears here.</p>`}</div>`,btn(pages.length?`Print ${total} labels`:"Print labels","print","","main",!pages.length));
+}
+const refreshLabels = () => { $("#labfound").innerHTML=labFound(); $("#labchosen").innerHTML=labChosen(); $("#labpreview").innerHTML=labPreview(); };
+
+/* ---------- smaller forms ---------- */
+let small = null;
+function smallForm(title,fields,values,onSave,done){
+  small={fields,onSave,done};
+  open(`<h2>${title}</h2><div class="fields">${fields.map(([k,t,choices])=>`<div class="field"><label for="m-${k}">${t}</label>${choices?`<select id="m-${k}">${options(choices,values[k])}</select>`:`<input id="m-${k}" value="${esc(values[k])}" ${k==="color"?'type="color"':k.startsWith("pw")?'type="password" autocomplete="off"':""}>`}</div>`).join("")}</div>
+    <div class="error" id="error" role="alert"></div><div class="foot">${btn("Cancel","close")}${btn("Save","savesmall","","main")}</div>`);
+}
+function saveSmall(){
+  const v={}; small.fields.forEach(([k])=>v[k]=$("#m-"+k).value.trim());
+  const message=small.onSave(v); if(message){ $("#error").textContent=message; return; }
+  const done=small.done; close(); render(); if(done) saved(done);
+}
+function namedForm(list,key,label,fields,blank){
+  return name => { if(!can("manage")) return; const old=list.find(x=>x.name===name);
+    smallForm((old?"Edit ":"Add ")+label,fields(old),old||blank,v=>{
+      if(!v.name) return "Fill in the name.";
+      if(list.some(x=>x!==old&&x.name.toLowerCase()===v.name.toLowerCase())) return "That name is already used.";
+      if(old){ items.forEach(i=>{if(i[key]===old.name) i[key]=v.name}); if(key==="loc"){ list.forEach(x=>{if(x.parent===old.name) x.parent=v.name}); lab.places.forEach(p=>{if(p.name===old.name) p.name=v.name}); } Object.assign(old,v); } else list.push(v);
+    });
+  };
+}
+const categoryForm = namedForm(categories,"cat","category",()=>[["name","Name"],["color","Colour"]],{name:"",color:"#15803d"});
+const locationForm = namedForm(locations,"loc","location",old=>[["name","Name"],["type","Type",["Warehouse","Room","Rack","Shelf","Box"]],["code","Code (optional)"],["parent","Inside (optional)",[["","Nothing"],...locations.filter(l=>l!==old).map(l=>l.name)]],["capacity","Capacity (optional)"]],{name:"",type:"Room",code:"",parent:"",capacity:""});
+function decide(id){
+  const r=request(id), i=item(r.item);
+  open(`<h2>Review request</h2><p><b>${esc(r.person)}</b> asked for ${amount(r.asked,i.unit)} of <b>${esc(i.name)}</b>.</p>
+    <div class="sentence">Available now: ${amount(i.qty,i.unit)}<br>For: ${esc([r.office?"In office":"Outside office",r.project,r.department,r.location].filter(Boolean).join(" · "))}<br>Needed by: ${r.needed||"—"}<br>Reason: ${esc([r.reason,r.notes].filter(Boolean).join(" · ")||"—")}</div>
+    <div class="fields"><div class="field"><label for="d-qty">Approved quantity</label><input id="d-qty" inputmode="decimal" value="${r.asked}"></div><div class="field"><label for="d-notes">Approval notes</label><input id="d-notes"></div></div>
+    <div class="error" id="error" role="alert"></div><div class="foot">${btn("Cancel","close")}${btn("Reject","reject",r.id,"danger")}${btn("Approve","approve",r.id,"main")}</div>`);
+}
+function countCheck(){
+  const entered=[...document.querySelectorAll("[data-count]")].filter(e=>e.value.trim()!=="");
+  if(!entered.length) return notice("Stock count","Type at least one counted number.");
+  if(entered.some(e=>!isZeroOrMore(e.value))) return notice("Stock count","Counted numbers must be 0 or more.");
+  const diffs=entered.map(e=>({i:item(e.dataset.count),n:Number(e.value)})).filter(d=>d.n!==d.i.qty);
+  ask("Please check",diffs.length?diffs.map(d=>`<b>${esc(d.i.name)}</b>: app ${d.i.qty}, counted ${d.n}`).join("<br>"):"Everything matches.",diffs.length?"Yes, fix these":"Save count",()=>{
+    diffs.forEach(d=>record(d.i,"Count fix",round(d.n-d.i.qty),{reason:"Stock count"}));
+    counts.unshift({date:today(),checked:entered.length,differences:diffs.length,by:me()}); entered.forEach(e=>delete org.draft[e.dataset.count]); render(); saved(`${diffs.length} differences fixed.`);
+  });
+}
+function report(kind){
+  const inDates = d => (!filters.from||d>=filters.from)&&(!filters.to||d<=filters.to);
+  const data = {
+    movements:[["Date","Type","Item","Change","Left","Person","Done by"],...moves.filter(m=>inDates(m.date)).map(m=>[m.date,m.type,item(m.item).name,m.change,m.after,m.person,m.by])],
+    requests:[["Item","Person","Asked","Given","Returned","Status"],...visibleRequests().map(r=>[item(r.item).name,r.person,r.asked,r.issued,r.returned,STATUS[r.status][1]])],
+    places:[["Date","Item","From","To","Quantity","Responsible"],...moved.filter(c=>inDates(c.date)).map(c=>[c.date,item(c.item).name,c.from,c.to,c.qty,c.person])],
+    stock:[["Item","Barcode","Available","Unit","Place"],...items.map(i=>[i.name,i.code,i.qty,i.unit,i.loc])],
+    lowstock:[["Item","Available","Warn at","Unit"],...items.filter(i=>!i.archived&&i.qty<=i.min).map(i=>[i.name,i.qty,i.min,i.unit])]
+  }[kind];
+  // a text cell that starts like a formula is quoted so a spreadsheet does not run it
+  const cell = v => { let s=String(v); if(typeof v==="string"&&/^[=+\-@]/.test(s)) s="'"+s; return `"${s.replace(/"/g,'""')}"`; };
+  const csv = data.map(row=>row.map(cell).join(",")).join("\r\n");
+  const a=document.createElement("a"); a.href="data:text/csv;charset=utf-8,"+encodeURIComponent(csv); a.download=kind+".csv"; a.click();
+}
+
+/* ---------- several items at once ---------- */
+const blankBulk = () => ({lines:[],v:{date:today(),office:true,person:"",reference:"",location:"",project:"",department:"",reason:"",notes:""}});
+const bulk = {in:blankBulk(),out:blankBulk()};
+const bulkMode = () => location.hash.startsWith("#bulk/") ? (location.hash==="#bulk/out"?"out":"in") : "";
+const bulkAllowed = mode => can(mode==="out"?"issue":"receive");
+function bulkAdd(mode,id){
+  const i=item(id); if(!i) return;
+  if(i.archived) return notice("Archived item",`${esc(i.name)} is archived.`);
+  const lines=bulk[mode].lines, line=lines.find(l=>l.id===i.id);
+  if(line) line.qty=String(round((Number(line.qty)||0)+1)); else lines.push({id:i.id,qty:"1"});
+  render();
+}
+views.bulk = function(id){
+  const mode=id==="out"?"out":"in", out=mode==="out";
+  const title=out?"Check out many items":"Check in many items";
+  if(!bulkAllowed(mode)) return `<h1>${title}</h1>${denied}`;
+  const {lines,v}=bulk[mode];
+  const field=(k,label,type="text",wide=false)=>`<div class="field ${wide?"wide":""}"><label for="b-${k}">${label}</label><input id="b-${k}" type="${type}" data-b="${k}" value="${esc(v[k])}" autocomplete="off"></div>`;
+  const rows=lines.map(l=>{const i=item(l.id);return `<div class="row">${thumb(i)}<div class="grow"><b>${esc(i.name)}</b><div class="muted">${amount(i.qty,i.unit)} in stock${!out&&loans(i.id).length?" · someone still has some: if it came back, use Return":""}</div></div><input style="width:90px" data-bq="${i.id}" inputmode="decimal" aria-label="Quantity of ${esc(i.name)}" value="${esc(l.qty)}">${btn("Remove","bulkremove",i.id)}</div>`}).join("");
+  const choice=`<div class="field wide"><label>Where is it going?</label><div class="choice">${[[true,"Stays in office"],[false,"Leaves the office"]].map(([val,text])=>`<button type="button" class="${v.office===val?"on":""}" data-do="bulkoffice" data-id="${val}">${text}</button>`).join("")}</div></div>`;
+  return `<p><a href="#items">← All items</a></p><h1>${title}</h1><p class="sub">Scan each item, or choose it below. Scanning the same one again adds 1. Then save them all together.</p>
+    ${card("1. Add items",`<div class="pad"><select data-bulkadd aria-label="Add an item">${options(items.filter(i=>!i.archived).map(i=>[i.id,`${i.name} (${i.qty} ${i.unit})`]),"","Choose an item")}</select></div>`,btn("Camera scan","camera"))}
+    ${card(`2. List (${lines.length})`,rows||empty("Nothing added yet."))}
+    ${card("3. Details",`<div class="pad fields" style="margin:0">${out?choice+field("person",v.office?"Issued to *":"Who is taking it? *")+field("location",v.office?"Room or desk *":"Going to")+field("project","Project")+field("department","Department")+field("reason",v.office?"Reason":"Reason *","text",true):field("reference","Supplier / reference")+field("location","Location")}${field("date","Date *","date")}${field("notes","Notes","text",true)}</div><div class="pad"><div class="error" id="bulkerror" role="alert"></div></div>`,btn("Check and save all","bulkreview",mode,"main"))}`;
+};
+function bulkProblem(mode){
+  const {lines,v}=bulk[mode];
+  if(!lines.length) return "Add at least one item.";
+  for(const l of lines){ const i=item(l.id);
+    if(!i||i.archived) return "Remove items that are deleted or archived.";
+    if(!isQty(l.qty)) return `Type a quantity for ${i.name}.`;
+    if(mode==="out"&&Number(l.qty)>i.qty) return `Only ${i.qty} ${i.unit} of ${i.name} available.`; }
+  if(!v.date) return "Fill in the date.";
+  if(mode==="out"){
+    if(!v.person.trim()) return "Fill in the person.";
+    if(v.office&&!v.location.trim()) return "Fill in the room or desk.";
+    if(!v.office&&!v.reason.trim()) return "Fill in the reason.";
+  }
+  return "";
+}
+function bulkReview(mode){
+  if(!bulkAllowed(mode)) return;
+  const p=bulkProblem(mode); if(p){ $("#bulkerror").textContent=p; return; }
+  const {lines,v}=bulk[mode];
+  ask("Please check",`${mode==="out"?`Give to <b>${esc(v.person)}</b>`:"Add to stock"}:<br>`+lines.map(l=>{const i=item(l.id);return `<b>${esc(i.name)}</b>: ${amount(l.qty,i.unit)} (${i.qty} → ${round(i.qty+(mode==="out"?-1:1)*Number(l.qty))})`}).join("<br>"),"Yes, save all",()=>{
+    if(bulkProblem(mode)) return;
+    lines.forEach(l=>{ const i=item(l.id), n=Number(l.qty);
+      if(mode==="in") record(i,"Check in",n,{reference:v.reference,location:v.location,notes:v.notes,date:v.date});
+      else { const r=newRequest({...v,qty:n},i); r.status="APPROVED"; r.approved=n; give(r,n,{notes:v.notes,date:v.date}); } });
+    const total=lines.length; bulk[mode]=blankBulk(); render(); saved(`${total} items saved.`);
+  });
+}
+
+/* ---------- delete ---------- */
+function pickBar(){
+  if(!can("manage")) return "";
+  return `<div class="btns">${btn("Select all shown","pickall")}${picked.size?btn(`${filters.archived?"Restore":"Archive"} ${picked.size} selected`,"archivepicked")+btn(`Delete ${picked.size} selected`,"delpicked","","danger")+btn("Clear selection","pickclear"):""}</div>`;
+}
+function removeItems(ids){
+  if(!can("manage")) return;
+  const chosen=ids.map(item).filter(Boolean), free=chosen.filter(i=>!hasHistory(i)), kept=chosen.length-free.length;
+  if(!free.length) return notice("Cannot delete",`${kept===1?"This item has":"These items have"} history, so past records would be lost. Use Archive instead.`);
+  ask(`Delete ${free.length===1?esc(free[0].name):free.length+" items"}?`,`This cannot be undone.${kept?` ${kept} with history will stay.`:""}`,"Yes, delete",()=>{
+    free.forEach(i=>{items.splice(items.indexOf(i),1);picked.delete(i.id);delete org.draft[i.id]});
+    const gone=new Set(free.map(i=>i.id));
+    lab.chosen=lab.chosen.filter(c=>!gone.has(c.id)); lab.opened="";
+    Object.values(bulk).forEach(b=>b.lines=b.lines.filter(l=>!gone.has(l.id)));
+    if(location.hash.startsWith("#item/")) history.replaceState(null,"","#items");
+    close(); render();
+  });
+}
+
+/* ---------- camera ---------- */
+let cam=null, camRun=0;
+function stopCamera(){ camRun++; const c=cam; cam=null; if(c) c.stop().then(()=>c.clear()).catch(()=>{}); }
+function camera(){
+  open(`<h2>Camera scan</h2><p class="muted">Hold the barcode in front of the camera. The picture stays on this computer.</p><div id="cam"></div><div class="error" id="error" role="alert"></div><div class="foot">${btn("Cancel","close")}</div>`);
+  const run=++camRun;
+  const fail=()=>{ if(run===camRun&&$("#error")) $("#error").textContent="The camera could not start. Allow camera access, or use a scanner."; };
+  const begin=async()=>{
+    if(run!==camRun) return;
+    try{
+      const reader=new window.Html5Qrcode("cam");
+      await reader.start({facingMode:"environment"},{fps:10,qrbox:{width:260,height:160}},text=>{ if(run!==camRun) return; close(); scanned(text); },()=>{});
+      if(run!==camRun) reader.stop().catch(()=>{}); else cam=reader;
+    }catch{ fail(); }
+  };
+  if(window.Html5Qrcode) return begin();
+  const tag=document.createElement("script"); tag.src="/scanner.js"; tag.onload=begin; tag.onerror=fail; document.head.append(tag);
+}
+
+/* ---------- organisations and users ---------- */
+const liveData = () => [items,moves,moved,requests,categories,locations,team,counts];
+function viewOrg(next){
+  if(!next||next===org) return;
+  org.data=liveData().map(a=>a.slice());
+  liveData().forEach((a,k)=>a.splice(0,a.length,...next.data[k]));
+  org=next;
+  Object.assign(lab,{chosen:[],places:[],opened:""}); picked.clear(); Object.assign(bulk,{in:blankBulk(),out:blankBulk()});
+  Object.assign(filters,{search:"",cat:"",loc:"",stock:"",archived:false,type:"",from:"",to:"",status:""});
+  render();
+}
+const MODES=["Household","Workshop / Business","Both"];
+function orgForm(old){
+  if(!can("settings")) return;
+  smallForm(old?"Edit organisation":"Create organisation",[["name","Name"],["mode","Mode",MODES]],old||{name:"",mode:MODES[1]},v=>{
+    if(!v.name) return "Fill in the name.";
+    if(orgs.some(o=>o!==old&&o.name.toLowerCase()===v.name.toLowerCase())) return "That name is already used.";
+    if(old) Object.assign(old,v);
+    else orgs.push({...v,notifyLow:true,notifyRequest:true,join:newCode(),draft:{},data:[[],[],[],[],[],[],[[me(),"Admin"]],[]]});
+  });
+}
+function userForm(title,pickOrg){
+  if(!can("settings")) return;
+  const fields=[["name","Name"],["role","Role",Object.values(ROLES).map(r=>r.name)]];
+  if(pickOrg) fields.push(["org","Organisation",orgs.map(o=>o.name)]);
+  smallForm(title,fields,{name:"",role:"Staff",org:org.name},v=>{
+    const target=pickOrg?orgs.find(o=>o.name===v.org):org, list=target===org?team:target.data[6];
+    if(!v.name) return "Fill in the name.";
+    if(list.some(([n])=>n.toLowerCase()===v.name.toLowerCase())) return "That person is already a member.";
+    list.push([v.name,v.role]);
+  });
+}
+function passwordForm(){
+  smallForm("Change password",[["pwold","Current password"],["pwnew","New password (8 or more)"],["pwagain","New password again"]],{pwold:"",pwnew:"",pwagain:""},v=>{
+    if(!v.pwold) return "Type your current password.";
+    if(v.pwnew.length<8) return "The new password needs 8 or more characters.";
+    if(v.pwnew!==v.pwagain) return "The two new passwords are different.";
+  },"Password changed. (Preview only, nothing is stored.)");
+}
+
+/* ---------- sign in ---------- */
+function authHtml(){
+  const up=authMode==="up";
+  const field=(id,label,type="text")=>`<div class="field wide"><label for="${id}">${label}</label><input id="${id}" type="${type}" autocomplete="off"></div>`;
+  return `<div class="auth">${card(up?"Create account":"Sign in",`<form class="pad" id="authform" novalidate><p class="muted">Preview only. Do not type your real password. Any email and 6 or more characters work.</p>
+    <div class="fields">${up?field("a-name","Full name"):""}${field("a-email","Email","email")}${field("a-pass","Password","password")}${up?field("a-join","Join code (optional)"):""}</div>
+    <div class="error" id="autherror" role="alert"></div><div class="foot">${btn(up?"I already have an account":"Create account","authmode")}<button class="btn main" type="submit">${up?"Create account":"Sign in"}</button></div></form>`)}</div>`;
+}
+function signIn(){
+  const get=id=>$(id)?$(id).value.trim():"", fail=m=>{$("#autherror").textContent=m};
+  const email=get("#a-email").toLowerCase(), name=get("#a-name"), join=get("#a-join").toUpperCase(), up=authMode==="up";
+  if(up&&!name) return fail("Fill in your name.");
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail("Type an email such as admin@demo.test.");
+  if(get("#a-pass").length<6) return fail("The password needs 6 or more characters.");
+  if(up){
+    const target=join?orgs.find(o=>o.join===join):org;
+    if(!target) return fail("That join code does not exist.");
+    viewOrg(target); team.push([name,"Staff"]); role="staff";
+  } else role=ROLES[email.split("@")[0]]?email.split("@")[0]:"admin";
+  signedIn=true; authMode="in"; history.replaceState(null,"","#home"); render();
+}
+
+/* ---------- scan ---------- */
+function scanned(text){
+  const t=text.trim().toLowerCase(); if(!t) return;
+  const i=items.find(x=>x.code&&x.code.toLowerCase()===t) || items.find(x=>x.name.toLowerCase().includes(t));
+  const mode=bulkMode();
+  if(i && mode && bulkAllowed(mode)){ close(); return bulkAdd(mode,i.id); }
+  if(!i) return open(`<h2>Not found</h2><p>No item matches "${esc(text)}".</p><div class="foot">${btn("Cancel","close")}${can("manage")?btn("Add as new item","addscan",text,"main"):""}</div>`);
+  open(`<h2>${esc(i.name)}</h2><p><span class="big">${i.qty}</span> ${esc(i.unit)} ${chip(i)}<br><span class="muted">${esc(i.code||"No barcode")} · kept in ${esc(i.loc||"—")}</span></p>
+    ${i.archived?`<p class="error">This item is archived.</p>`:actionCards(i)}${loans(i.id).map(loanRow).join("")}
+    <div class="foot"><a class="btn" href="#item/${i.id}" data-do="close">Open item page</a>${btn("Close","close")}</div>`);
+}
+
+/* ---------- navigation and events ---------- */
+const NAV = [["",[["home","Home"],["items","Items"],["out","Who has what"],["requests","Requests"],["history","History and reports","history"],["labels","Print labels"]]],
+  ["Manage",[["categories","Categories"],["locations","Locations"],["count","Stock count","adjust"],["settings","Settings","settings"],["admin","Admin panel","settings"]]],["About",[["guide","Design guide"]]]];
+function countTitle(){
+  const n=items.filter(i=>!i.archived&&org.draft[i.id]).length;
+  return n ? `Count in progress: ${n} of ${items.filter(i=>!i.archived).length} counted` : "Count";
+}
+function render(){
+  $(".app").hidden=!signedIn; $("#auth").innerHTML=signedIn?"":authHtml();
+  if(!signedIn) return;
+  const [page,id]=location.hash.slice(1).split("/");
+  const view=views[page]&&page!=="list"?page:"home", current=view==="item"||view==="bulk"?"items":view;
+  const counter={requests:visibleRequests().filter(r=>r.status==="PENDING").length,out:loans().length};
+  $("#org").textContent=org.name;
+  $("#role").innerHTML=options(Object.entries(ROLES).map(([k,r])=>[k,"View as "+r.name]),role);
+  $("#nav").innerHTML=NAV.map(([group,list])=>(group?`<h4>${group}</h4>`:"")+list.filter(p=>!p[2]||can(p[2])).map(([k,t])=>`<a href="#${k}" class="${k===current?"on":""}" ${k===current?'aria-current="page"':""}>${t}${counter[k]?`<span class="count">${counter[k]}</span>`:""}</a>`).join("")).join("");
+  $("#main").innerHTML=views[view](id);
+}
+const ACTIONS = {
+  close, review, save, edit:id=>form?drawForm():itemForm(id),
+  checkin:id=>{
+    const i=item(id);
+    if(!i||!can("return")||!loans(i.id).length) return start("checkin",id);
+    open(`<h2>Did it come back, or is it new?</h2><p>Someone still has <b>${esc(i.name)}</b>.</p><div class="foot">${btn("Cancel","close")}${btn("New stock","newstock",i.id)}${btn("It came back","back",i.id,"main")}</div>`);
+  },
+  newstock:id=>start("checkin",id), take:id=>start("take",id), back:id=>start("back",id), move:id=>start("move",id), request:id=>start("request",id),
+  damaged:id=>start("damaged",id), lost:id=>start("lost",id), assign:id=>start("assign",id), fix:id=>start("fix",id), give:id=>start("give",null,id), backreq:id=>start("back",null,id),
+  choose:v=>{const [k,val]=v.split(":");form.v[k]=val==="true";drawForm()},
+  add:()=>itemForm(), addscan:code=>itemForm(null,code), saveitem:saveItem, nophoto:()=>{editing.image="";const p=$("#i-shown");if(p)p.parentElement.remove()},
+  barcode:id=>{generate([id]);render()},
+  archive:id=>{const i=item(id);ask(`${i.archived?"Restore":"Archive"} ${esc(i.name)}?`,i.archived?"It appears in the lists again.":"It leaves the lists and cannot be issued. Its history is kept and you can restore it.",i.archived?"Yes, restore":"Yes, archive",()=>{i.archived=!i.archived;close();render()})},
+  archived:()=>{filters.archived=!filters.archived;picked.clear();render()},
+  stockfilter:v=>{Object.assign(filters,{search:"",cat:"",loc:"",archived:false,stock:v==="all"?"":v})},
+  decide, approve:id=>{const r=request(id),n=$("#d-qty").value.trim();if(!isQty(n)||Number(n)>r.asked){$("#error").textContent=`Approve between 0 and ${r.asked}.`;return}r.approved=Number(n);r.status="APPROVED";r.approvalNotes=$("#d-notes").value.trim();close();render()},
+  reject:id=>{const r=request(id);r.status="REJECTED";r.approvalNotes=$("#d-notes").value.trim();close();render()},
+  cancelreq:id=>ask("Cancel this request?","It can no longer be given. Stock does not change.","Yes, cancel request",()=>{request(id).status="CANCELLED";close();render()}),
+  closereq:id=>ask("Close this request?","Nothing more can be given or returned on it. Stock does not change.","Yes, close",()=>{request(id).status="CLOSED";close();render()}),
+  yes:()=>{const run=pending;pending=null;if(run)run()},
+  category:categoryForm, location:locationForm, savesmall:saveSmall,
+  delcategory:n=>ask(`Delete ${esc(n)}?`,"No item uses it.","Yes, delete",()=>{categories.splice(categories.findIndex(c=>c.name===n),1);close();render()}),
+  dellocation:n=>ask(`Delete ${esc(n)}?`,"No item is kept there.","Yes, delete",()=>{locations.splice(locations.findIndex(c=>c.name===n),1);locations.forEach(l=>{if(l.parent===n)l.parent=""});close();render()}),
+  countcheck:countCheck, report,
+  saveorg:()=>{const n=$("#s-name").value.trim();if(!n)return notice("Settings","The name cannot be empty.");org.name=n;org.mode=$("#s-mode").value;render();saved("Settings are saved.")},
+  camera,
+  signout:()=>{close();signedIn=false;authMode="in";render()}, authmode:()=>{authMode=authMode==="in"?"up":"in";render()},
+  delitem:id=>removeItems([Number(id)]), delpicked:()=>removeItems([...picked]),
+  pickall:()=>{document.querySelectorAll("#list [data-pick]").forEach(e=>picked.add(Number(e.dataset.pick)));render()},
+  pickclear:()=>{picked.clear();render()},
+  archivepicked:()=>{const to=!filters.archived;ask(`${to?"Archive":"Restore"} ${picked.size} selected?`,to?"They leave the lists. Their history is kept.":"They appear in the lists again.","Yes",()=>{picked.forEach(id=>{const i=item(id);if(i)i.archived=to});picked.clear();close();render()})},
+  bulkremove:id=>{const mode=bulkMode();bulk[mode].lines=bulk[mode].lines.filter(l=>l.id!==Number(id));render()},
+  bulkoffice:v=>{bulk.out.v.office=v==="true";render()}, bulkreview:bulkReview,
+  countsave:()=>{const n=items.filter(i=>!i.archived&&org.draft[i.id]).length;if(!n)return notice("Stock count","Type at least one counted number.");render();saved(`Saved for later. ${n} counted so far.`)},
+  countclear:()=>ask("Discard this count?","The numbers you typed are removed. Stock does not change.","Yes, discard",()=>{org.draft={};close();render()}),
+  copycode:()=>{const show=()=>notice("Join code",`Your code is <b>${org.join}</b>.`);if(!navigator.clipboard)return show();navigator.clipboard.writeText(org.join).then(()=>saved("Join code copied."),show)},
+  newjoin:()=>ask("Make a new join code?","The old code stops working.","Yes, make new",()=>{org.join=newCode();close();render()}),
+  invite:()=>userForm("Invite member"), adduser:()=>userForm("Add user",true),
+  removeuser:name=>ask(`Remove ${esc(name)}?`,"They can no longer use this organisation. Past records keep their name.","Yes, remove",()=>{const k=team.findIndex(([n])=>n===name);if(k>=0)team.splice(k,1);close();render()}),
+  neworg:()=>orgForm(), editorg:k=>orgForm(orgs[k]), vieworg:k=>viewOrg(orgs[k]),
+  delorg:k=>{const o=orgs[k];if(!o||o===org)return;ask(`Delete ${esc(o.name)}?`,"Its items, members and history are removed. This cannot be undone.","Yes, delete",()=>{orgs.splice(orgs.indexOf(o),1);close();render()})},
+  password:passwordForm,
+  labplace:name=>{lab.places.push({name,copies:"1"});refreshLabels()}, labunplace:name=>{lab.places=lab.places.filter(p=>p.name!==name);refreshLabels()},
+  demo:()=>scanned(items[0].code),
+  labadd:id=>{lab.chosen.push({id:Number(id),copies:"stock"});refreshLabels()},
+  labaddall:()=>{labMatches().forEach(i=>{if(!lab.chosen.some(c=>c.id===i.id))lab.chosen.push({id:i.id,copies:"stock"})});refreshLabels()},
+  labremove:id=>{lab.chosen=lab.chosen.filter(c=>c.id!==Number(id));refreshLabels()},
+  labset:v=>{lab.chosen.forEach(c=>c.copies=v);refreshLabels()},
+  labgen:()=>{generate(lab.chosen.map(c=>c.id));refreshLabels()},
+  print:()=>{$("#print").innerHTML=pagesHtml().join("");window.print()}
+};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-do]");if(!b||b.disabled)return;const act=ACTIONS[b.dataset.do];if(act)act(b.dataset.id||"")});
+function edited(e){
+  const el=e.target, d=el.dataset;
+  if(d.key&&form){ form.v[d.key]=el.value;
+    if(el.tagName==="SELECT"){ if(d.key==="loan"&&request(el.value)) form.v.qty=String(still(request(el.value))); drawForm(); } else { $("#error").textContent=""; live(); } }
+  else if("find" in d){ const q=el.value.trim().toLowerCase(); document.querySelectorAll("#main .card .row, #main .card tr").forEach(r=>{ if(!r.querySelector("th")) r.hidden=!r.textContent.toLowerCase().includes(q); }); }
+  else if(d.pick){ el.checked?picked.add(Number(d.pick)):picked.delete(Number(d.pick)); $("#pickbar").innerHTML=pickBar(); }
+  else if("bulkadd" in d){ if(el.value) bulkAdd(bulkMode(),el.value); }
+  else if(d.b){ bulk[bulkMode()].v[d.b]=el.value; $("#bulkerror").textContent=""; }
+  else if(d.bq){ const l=bulk[bulkMode()].lines.find(l=>l.id===Number(d.bq)); if(l) l.qty=el.value.trim(); $("#bulkerror").textContent=""; }
+  else if(d.count){ const v=el.value.trim(); if(v) org.draft[d.count]=v; else delete org.draft[d.count]; }
+  else if(d.placecopies){ const p=lab.places.find(p=>p.name===d.placecopies); if(p) p.copies=el.value.trim(); $("#labpreview").innerHTML=labPreview(); }
+  else if(d.lab==="type"){ lab.type=el.value; refreshLabels(); }
+  else if(d.lab==="name"||d.lab==="sku"){ lab[d.lab]=el.checked; $("#labpreview").innerHTML=labPreview(); }
+  else if(d.filter){ filters[d.filter]=el.value; if($("#list")){ picked.clear(); $("#pickbar").innerHTML=pickBar(); } if($("#list")) $("#list").innerHTML=views.list(); else if(el.tagName==="SELECT"||e.type==="change") render(); }
+  else if(d.size){ lab.sheet[d.size]=el.value.trim()===""?NaN:Number(el.value); lab.preset="custom"; $("[data-lab=preset]").value="custom"; $("#labpreview").innerHTML=labPreview(); }
+  else if(d.copies){ lab.chosen.find(c=>c.id===Number(d.copies)).copies=el.value.trim(); $("#labpreview").innerHTML=labPreview(); }
+  else if(d.lab==="search"){ lab.search=el.value; $("#labfound").innerHTML=labFound(); }
+  else if(d.lab==="start"){ lab.start=el.value.trim(); $("#labpreview").innerHTML=labPreview(); }
+  else if(d.lab==="place"){ lab.place=el.checked; $("#labpreview").innerHTML=labPreview(); }
+  else if(d.lab==="preset"){ lab.preset=el.value; if(el.value!=="custom"){ lab.sheet={...sheetOf(SHEETS[el.value]),right:lab.sheet.right,down:lab.sheet.down}; lab.start="1"; render(); } }
+  else if(d.org) org[d.org]=el.checked;
+}
+document.addEventListener("input",e=>{ if(e.target.tagName==="TEXTAREA"||(e.target.tagName==="INPUT"&&e.target.type!=="checkbox"&&e.target.type!=="file")) edited(e); });
+document.addEventListener("change",e=>{
+  const el=e.target;
+  if(el.id==="role"){ role=el.value; picked.clear(); close(); render(); return; }
+  if(el.id==="i-photo"){ const file=el.files[0]; if(!file)return;
+    if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>5e6){ $("#error").textContent="Choose a JPG, PNG or WebP photo under 5 MB."; el.value=""; return; }
+    const reader=new FileReader(), target=editing; reader.onload=()=>{target.image=reader.result}; reader.readAsDataURL(file); return; }
+  if(el.tagName==="SELECT"||el.type==="checkbox"||el.type==="date") edited(e);
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape") close();
+  if(e.key==="Enter"&&form&&e.target.tagName==="INPUT"){ e.preventDefault(); review(); }
+});
+document.addEventListener("submit",e=>{ if(e.target.id==="authform"){ e.preventDefault(); signIn(); } });
+// A USB scanner types very fast and ends with Enter, so it works wherever you are on the page.
+let typed="", typedAt=0;
+document.addEventListener("keydown",e=>{
+  if(!signedIn||e.ctrlKey||e.altKey||e.metaKey||e.target.closest("input,textarea,select")) return;
+  const now=Date.now(); if(now-typedAt>100) typed=""; typedAt=now;
+  if(e.key.length===1) typed+=e.key;
+  else if(e.key==="Enter"){ if(typed.length>=3){ e.preventDefault(); close(); scanned(typed); } typed=""; }
+});
+$("#scan").addEventListener("submit",e=>{e.preventDefault();const q=$("#q");scanned(q.value);q.value=""});
+window.addEventListener("hashchange",()=>{close();render()});
+window.addEventListener("afterprint",()=>{$("#print").innerHTML=""});
+
+/* ---------- keep the data in this browser, so a refresh does not lose it ---------- */
+const STORE = "stocknest-preview-1";
+let keeping = true, warned = false;
+function persist(){
+  if(!keeping) return;
+  const all = orgs.map(o=>({...o,data:o===org?liveData():o.data}));
+  try{ localStorage.setItem(STORE,JSON.stringify({orgs:all,current:orgs.indexOf(org),role,signedIn})); }
+  catch{ if(!warned){ warned=true; notice("Not saved","This browser has no room left, often because of large photos. The newest changes will be lost on refresh."); } }
+}
+function restore(){
+  try{
+    const kept = JSON.parse(localStorage.getItem(STORE));
+    if(!kept) return;
+    orgs.splice(0,orgs.length,...kept.orgs);
+    org = orgs[kept.current]; role = kept.role; signedIn = kept.signedIn;
+    liveData().forEach((a,k)=>a.splice(0,a.length,...org.data[k]));
+  }catch{ /* unreadable saved data: start from the samples */ }
+}
+ACTIONS.reset = () => ask("Reset sample data?","Everything you added in this preview is removed.","Yes, reset",()=>{ keeping=false; try{localStorage.removeItem(STORE)}catch{} location.reload(); });
+["click","change","submit"].forEach(type=>document.addEventListener(type,persist));
+window.addEventListener("pagehide",persist);
+// A "More" menu closes when something else is clicked, one of its choices included.
+const closeMenus = keep => document.querySelectorAll("details.more[open]").forEach(d=>{ if(d!==keep) d.open=false; });
+document.addEventListener("click",e=>closeMenus(e.target.closest("summary")?e.target.closest("details.more"):null));
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeMenus(); });
+restore();
+items.forEach(i=>{ i.loc=addPlace(i.loc); });
+render();
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppSidebar";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ScanProvider } from "@/components/inventory/ScanProvider";
@@ -11,7 +11,6 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 // Pages
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
-import Dashboard from "./pages/Dashboard";
 import Products from "./pages/Products";
 import Categories from "./pages/Categories";
 import Locations from "./pages/Locations";
@@ -57,14 +56,7 @@ const App = () => (
             <Route path="/auth" element={<Auth />} />
             
             {/* Authenticated routes with sidebar layout */}
-            <Route
-              path="/dashboard"
-              element={
-                <AuthenticatedLayout>
-                  <Dashboard />
-                </AuthenticatedLayout>
-              }
-            />
+            <Route path="/dashboard" element={<Navigate to="/inventory" replace />} />
             <Route
               path="/products"
               element={

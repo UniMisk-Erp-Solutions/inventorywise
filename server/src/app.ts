@@ -67,6 +67,7 @@ export function createApp(db: Pool, authenticate: Authenticate) {
     res.set("X-Content-Type-Options", "nosniff").type(image.contentType).send(image.data);
   });
   route("post", "/items", "items.manage", (who, req) => service.createItem(db, who, v.createItem.parse(body(req))), 201);
+  route("post", "/items/import", "items.manage", (who, req) => service.importProducts(db, who, v.importProducts.parse(body(req))));
   route("post", "/items/barcodes", "items.manage", (who, req) =>
     service.generateBarcodes(db, who, v.generateBarcodes.parse(body(req)).item_ids));
   route("patch", "/items/:id", "items.manage", (who, req) => service.updateItem(db, who, id(req), v.updateItem.parse(body(req))));
@@ -75,6 +76,8 @@ export function createApp(db: Pool, authenticate: Authenticate) {
 
   route("post", "/items/:id/issue", "stock.issue", (who, req) =>
     service.issueItem(db, who, id(req), v.issueItem.parse(body(req))), 201);
+  route("post", "/items/:id/give-permanently", "stock.issue", (who, req) =>
+    service.givePermanently(db, who, id(req), v.givePermanently.parse(body(req))), 201);
   route("post", "/items/:id/location", "stock.move", (who, req) =>
     service.changeLocation(db, who, id(req), v.changeLocation.parse(body(req))), 201);
 

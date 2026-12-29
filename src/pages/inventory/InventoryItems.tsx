@@ -3,6 +3,7 @@ import { Boxes, MoreHorizontal, Plus, Search } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ItemFormDialog } from "@/components/inventory/ItemFormDialog";
 import { ItemImage } from "@/components/inventory/ItemImage";
+import { OldProductsImport } from "@/components/inventory/OldProductsImport";
 import { ConfirmDialog, DataState, FilterSelect, outSummary, PageHeader, Pager, quantity, StockBadge, stockStatusOptions } from "@/components/inventory/shared";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -16,10 +17,13 @@ const same = (values: string[] = []) => values.map((value) => ({ value, label: v
 export default function InventoryItems() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [filters, setFilters] = useState({ search: "", category: "", location: "", stock_status: params.get("stock") ?? "", status: "" });
+  const [filters, setFilters] = useState({ search: params.get("search") ?? "", category: "", location: "", stock_status: params.get("stock") ?? "", status: "" });
   const [page, setPage] = useState(1);
   const [form, setForm] = useState<{ item?: InventoryItem } | null>(null);
   const [archiving, setArchiving] = useState<InventoryItem | null>(null);
+  // A search from the box at the top, while this page is already open.
+  const asked = params.get("search");
+  useEffect(() => { if (asked !== null) setFilters((f) => ({ ...f, search: asked })); }, [asked]);
   const { can } = useInventoryAccess();
   const { data: choices } = useInventoryFilters();
   // Wait for a pause, so that a scan passing through the box does not reload the list.
@@ -43,6 +47,7 @@ export default function InventoryItems() {
   return (
     <div className="space-y-6 animate-fade-in">
       <PageHeader icon={Boxes} title="Inventory items" description="Everything in stock, and where it is kept">
+        {can("items.manage") && <OldProductsImport />}
         {can("items.manage") && <Button className="gap-2" onClick={() => setForm({})}><Plus className="h-4 w-4" />Add item</Button>}
       </PageHeader>
 

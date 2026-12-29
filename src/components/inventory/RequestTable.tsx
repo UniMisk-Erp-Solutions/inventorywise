@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useInventoryAccess, useInventoryWrite } from "@/hooks/useInventory";
@@ -63,7 +64,7 @@ export function RequestTable({ rows }: { rows: InventoryRequest[] }) {
               </TableCell>
               <TableCell className="whitespace-nowrap">{r.required_date ?? "—"}</TableCell>
               <TableCell>
-                <RequestBadge status={r.status} />
+                {r.issue_type === "PERMANENT" ? <Badge variant="secondary">Given</Badge> : <RequestBadge status={r.status} />}
                 {r.approval_notes && <p className="mt-1 text-xs text-muted-foreground">{r.approval_notes}</p>}
               </TableCell>
               <TableCell>{buttons(r)}</TableCell>

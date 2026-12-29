@@ -4,7 +4,7 @@ import { readAsDataUrl } from "./image";
 export type MovementType = "STOCK_IN" | "ISSUE" | "RETURN" | "DAMAGED" | "LOST" | "ADJUSTMENT";
 export type StockStatus = "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
 /** OUTSIDE has left the office; OFFICE is in use inside it. */
-export type IssueType = "OUTSIDE" | "OFFICE";
+export type IssueType = "OUTSIDE" | "OFFICE" | "PERMANENT";
 export type RequestStatus =
   | "PENDING" | "APPROVED" | "REJECTED" | "PARTIALLY_ISSUED" | "ISSUED" | "CLOSED" | "CANCELLED";
 
@@ -114,6 +114,7 @@ export interface InventoryItemDetails extends InventoryItem {
   import_source: Record<string, string | number> | null;
   location_changes: LocationChange[];
   out_requests: InventoryRequest[];
+  permanent_requests: InventoryRequest[];
 }
 
 export interface InventoryDashboard {

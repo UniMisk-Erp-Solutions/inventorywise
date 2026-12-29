@@ -1,4 +1,4 @@
-import { AlertTriangle, Boxes, ClipboardList, PackageX, Warehouse } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, Boxes, ClipboardList, PackageX, ScanBarcode, Warehouse } from "lucide-react";
 import { Link } from "react-router-dom";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { MovementTable } from "@/components/inventory/MovementTable";
@@ -7,6 +7,14 @@ import { useInventoryAccess, useInventoryDashboard } from "@/hooks/useInventory"
 
 const card = "rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+// The main jobs, in the colour that goes with each.
+const actions = [
+  { to: "/inventory/stock-in", permission: "stock.receive", icon: ArrowDownToLine, title: "Check in", help: "New stock arrived", colour: "bg-success/10 text-success" },
+  { to: "/inventory/items", permission: "stock.issue", icon: Boxes, title: "Check out or return", help: "Find the item first", colour: "bg-warning/10 text-warning" },
+  { to: "/inventory/scan", permission: "items.view", icon: ScanBarcode, title: "Scan barcode", help: "See an item and act on it", colour: "bg-secondary text-secondary-foreground" },
+  { to: "/inventory/requests", permission: "requests.create", icon: ClipboardList, title: "Request", help: "Ask for an item", colour: "bg-info/10 text-info" },
+];
+
 export default function InventoryOverview() {
   const query = useInventoryDashboard();
   const { can } = useInventoryAccess();
@@ -14,7 +22,15 @@ export default function InventoryOverview() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <PageHeader icon={Warehouse} title="Inventory" description="Stock, requests and recent activity" />
+      <PageHeader icon={Warehouse} title="What do you want to do?" description="Pick an action, or just scan a barcode" />
+      <nav aria-label="Actions" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {actions.filter((action) => can(action.permission)).map(({ to, icon: Icon, title, help, colour }) => (
+          <Link key={to} to={to} className={`${card} ${colour} flex items-center gap-3 border border-transparent p-4 hover:border-current`}>
+            <Icon className="h-6 w-6 shrink-0" />
+            <span><span className="block text-lg font-semibold">{title}</span><span className="text-sm">{help}</span></span>
+          </Link>
+        ))}
+      </nav>
       <DataState query={query}>
         {data && (
           <>

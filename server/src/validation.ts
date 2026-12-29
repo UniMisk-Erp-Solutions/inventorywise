@@ -88,9 +88,9 @@ const details = {
   operation_id: uuid.optional(),
 };
 
+// No RETURN here: stock only comes back against the request it went out on, so it cannot exceed what is out.
 export const createMovement = z.discriminatedUnion("movement_type", [
   z.object({ movement_type: z.literal("STOCK_IN"), item_id: uuid, quantity: positive, reference: text(), ...details }).strict(),
-  z.object({ movement_type: z.literal("RETURN"), item_id: uuid, quantity: positive, ...details }).strict(),
   z.object({ movement_type: z.literal("DAMAGED"), item_id: uuid, quantity: positive, ...details, reason: required("Reason", 1000) }).strict(),
   z.object({ movement_type: z.literal("LOST"), item_id: uuid, quantity: positive, ...details, reason: required("Reason", 1000) }).strict(),
   z.object({ movement_type: z.literal("ADJUSTMENT"), item_id: uuid, quantity: signed, ...details, reason: required("Reason", 1000) }).strict(),
@@ -143,6 +143,16 @@ export const issueItem = z.object({
   }
 });
 
+/** Stock handed to people for good: one line per person, all saved together or not at all. */
+export const givePermanently = z.object({
+  people: z.array(z.object({ person: required("Person"), quantity: positive }).strict())
+    .min(1, "Add at least one person").max(100, "Give to at most 100 people at a time")
+    .refine((people) => new Set(people.map((p) => p.person.toLowerCase())).size === people.length, "A person is listed twice"),
+  movement_date: optionalDate,
+  notes: text(2000),
+  operation_id: uuid.optional(),
+}).strict();
+
 export const changeLocation = z.object({
   to_location: required("New location"),
   change_date: optionalDate,
@@ -150,6 +160,24 @@ export const changeLocation = z.object({
   reason: required("Reason", 1000),
   notes: text(2000),
   operation_id: uuid.optional(),
+}).strict();
+
+// Products of the old pages, copied into the register. The row is kept whole, so a rejected barcode or price is not lost.
+export const importProducts = z.object({
+  products: z.array(z.object({
+    source_id: uuid,
+    name: z.string().max(200),
+    sku: text(100),
+    barcode: text(200),
+    category: text(),
+    unit: text(30),
+    quantity: z.number().finite().max(MAX),
+    min_stock_level: z.number().finite().max(MAX),
+    storage_location: text(),
+    cost_price: z.number().finite().nullish(),
+    selling_price: z.number().finite().nullish(),
+    notes: text(1000),
+  }).strict()).min(1, "There is nothing to copy").max(200, "Send at most 200 products at a time"),
 }).strict();
 
 const paging = {
@@ -169,7 +197,7 @@ export const itemQuery = z.object({
 export const movementQuery = z.object({
   item_id: uuid.optional(),
   movement_type: z.enum(MOVEMENT_TYPES).optional(),
-  issue_type: z.enum(["OUTSIDE", "OFFICE"]).optional(),
+  issue_type: z.enum(["OUTSIDE", "OFFICE", "PERMANENT"]).optional(),
   from: date.optional(),
   to: date.optional(),
   ...paging,
@@ -185,8 +213,10 @@ export const reportQuery = z.object({ from: date.optional(), to: date.optional()
 
 export type CreateItem = z.output<typeof createItem>;
 export type UpdateItem = z.output<typeof updateItem>;
+export type ImportProducts = z.output<typeof importProducts>;
 export type CreateMovement = z.output<typeof createMovement>;
 export type CreateRequest = z.output<typeof createRequest>;
 export type IssueItem = z.output<typeof issueItem>;
+export type GivePermanently = z.output<typeof givePermanently>;
 export type ChangeLocation = z.output<typeof changeLocation>;
 export type RequestMovement = z.output<typeof requestMovement>;

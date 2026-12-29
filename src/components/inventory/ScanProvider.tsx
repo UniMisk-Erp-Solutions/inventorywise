@@ -20,7 +20,7 @@ import { issueLabel, joined, movementLabel, outSummary, quantity, StockBadge } f
 type Step = "result" | "add" | "move" | "check-in" | { request: IssueType } | { action: StockAction };
 
 const doneLabel = (m: InventoryMovement) => (m.movement_type === "STOCK_IN" ? "Checked in" : m.movement_type === "RETURN" ? "Returned"
-  : m.issue_type === "OFFICE" ? "Office use" : "Checked out");
+  : m.issue_type === "OFFICE" ? "Office use" : m.issue_type === "PERMANENT" ? "Given permanently" : "Checked out");
 
 /** Popup for a scan result. Nothing is focused, so another scan cannot press a button. */
 function ScanPopup({ icon, title, description, onClose, children }: {

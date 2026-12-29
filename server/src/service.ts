@@ -3,8 +3,10 @@ import { transaction, type Client, type Pool, type Queryable } from "./db.ts";
 import { badRequest, conflict, forbidden, notFound } from "./errors.ts";
 import { permissionsFor, type Permission } from "./permissions.ts";
 import type {
-  ChangeLocation, CreateItem, CreateMovement, CreateRequest, IssueItem, ItemImage, RequestMovement, UpdateItem,
+  ChangeLocation, CreateItem, CreateMovement, CreateRequest, GivePermanently, ImportProducts, IssueItem, ItemImage, RequestMovement,
+  UpdateItem,
 } from "./validation.ts";
+import { barcode as barcodeRule } from "./validation.ts";
 
 export const STOCK_STATUS = `CASE
   WHEN i.available_quantity = 0 THEN 'OUT_OF_STOCK'
@@ -115,7 +117,7 @@ export async function getItem(db: Queryable, who: Identity, id: string) {
 
 export async function itemDetails(db: Pool, who: Identity, id: string) {
   const item = await getItem(db, who, id);
-  const [totals, requests, usage, imported, locations, out] = await Promise.all([
+  const [totals, requests, usage, imported, locations, out, permanent] = await Promise.all([
     db.query(
       `SELECT COALESCE(sum(quantity) FILTER (WHERE movement_type = 'STOCK_IN'), 0) AS received,
               COALESCE(sum(quantity) FILTER (WHERE movement_type = 'ISSUE'), 0) AS issued,
@@ -146,11 +148,16 @@ export async function itemDetails(db: Pool, who: Identity, id: string) {
       : { rows: [] },
     can(who, "movements.view") ? locationChanges(db, who, id, 100) : { rows: [] },
     stillOut(db, who, id),
+    db.query(
+      `SELECT ${REQUEST_COLUMNS} FROM inventory_requests r ${JOIN_ITEM("r")}
+       WHERE r.org_id = $1 AND r.item_id = $2 AND r.issue_type = 'PERMANENT' AND ($3 OR r.requested_by = $4)
+       ORDER BY r.issued_at DESC, lower(r.person_requesting) LIMIT 500`,
+      [who.orgId, id, can(who, "requests.view_all"), who.userId]),
   ]);
   return {
     ...item, totals: totals.rows[0], requests: requests.rows, usage: usage.rows,
     import_source: imported.rows[0]?.import_source ?? null, location_changes: locations.rows,
-    out_requests: out.rows,
+    out_requests: out.rows, permanent_requests: permanent.rows,
   };
 }
 
@@ -205,6 +212,49 @@ export function createItem(db: Pool, who: Identity, input: CreateItem) {
     if (input.image) await saveImage(tx, who, rows[0].id, input.image);
     await audit(tx, who, "create", "inventory_item", rows[0].id, withoutImage(input));
     return getItem(tx, who, rows[0].id);
+  });
+}
+
+/**
+ * Copies products of the old pages into the register. A product is known by its old id,
+ * so copying again skips what is already there and never changes stock.
+ */
+export function importProducts(db: Pool, who: Identity, { products }: ImportProducts) {
+  return transaction(db, async (tx) => {
+    await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`inventory-import:${who.orgId}`]);
+    const report = { imported: 0, skipped: 0, rejected: [] as string[], without_barcode: [] as string[] };
+    for (const product of products) {
+      const name = product.name.trim();
+      const key = `product:${product.source_id}`;
+      const found = await tx.query("SELECT 1 FROM inventory_items WHERE org_id = $1 AND import_key = $2", [who.orgId, key]);
+      if (found.rowCount) { report.skipped++; continue; }
+      if (!name) { report.rejected.push(`A product without a name (${product.sku ?? product.source_id})`); continue; }
+      if (product.quantity < 0) { report.rejected.push(`${name}: the old quantity is below zero`); continue; }
+
+      let code = barcodeRule.safeParse(product.barcode ?? "").data ?? null;
+      if (code) {
+        const used = await tx.query("SELECT 1 FROM inventory_items WHERE org_id = $1 AND barcode = $2", [who.orgId, code]);
+        if (used.rowCount) code = null;
+      }
+      if (product.barcode && !code) report.without_barcode.push(`${name} (${product.barcode})`);
+
+      // The register has no price or SKU columns, so they are written in the notes.
+      const notes = [product.notes, product.sku && `SKU: ${product.sku}`,
+        product.cost_price ? `Cost price: ${product.cost_price}` : null,
+        product.selling_price ? `Selling price: ${product.selling_price}` : null,
+        product.barcode && !code ? `Old barcode: ${product.barcode}` : null].filter(Boolean).join("\n") || null;
+
+      const { rows } = await tx.query(
+        `INSERT INTO inventory_items (org_id, name, category, unit, opening_quantity, min_stock_level,
+           storage_location, barcode, notes, import_key, import_source, created_by, created_by_name)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+        [who.orgId, name, product.category, product.unit ?? "piece", product.quantity,
+          Math.max(0, product.min_stock_level), product.storage_location, code, notes, key,
+          JSON.stringify(product), who.userId, who.userName]);
+      await audit(tx, who, "import", "inventory_item", rows[0].id, { source_id: product.source_id });
+      report.imported++;
+    }
+    return report;
   });
 }
 
@@ -377,7 +427,7 @@ async function insertMovement(tx: Client, who: Identity, movement: NewMovement) 
 }
 
 const MOVEMENT_PERMISSION = {
-  STOCK_IN: "stock.receive", RETURN: "stock.return", DAMAGED: "stock.writeoff",
+  STOCK_IN: "stock.receive", DAMAGED: "stock.writeoff",
   LOST: "stock.writeoff", ADJUSTMENT: "stock.adjust",
 } as const;
 
@@ -523,6 +573,34 @@ export function issueItem(db: Pool, who: Identity, id: string, input: IssueItem)
   });
 }
 
+/** Each person gets a request that is already closed, so nothing is waited for and nothing can be returned on it. */
+export function givePermanently(db: Pool, who: Identity, id: string, input: GivePermanently) {
+  if (!can(who, "requests.approve")) throw forbidden();
+  return transaction(db, async (tx) => {
+    const item = await lockItem(tx, who, id);
+    const total = input.people.reduce((sum, p) => sum + Math.round(p.quantity * 1000), 0) / 1000;
+    if (total > item.available_quantity) {
+      throw conflict("insufficient_stock", `Only ${item.available_quantity} ${item.unit} available, and ${total} are needed`);
+    }
+    for (const [index, { person, quantity }] of input.people.entries()) {
+      const { rows } = await tx.query(
+        `INSERT INTO inventory_requests (org_id, item_id, requested_by, requested_by_name, person_requesting,
+           requested_quantity, approved_quantity, issued_quantity, notes, status, approved_by, approved_by_name,
+           approved_at, issued_at, issue_type)
+         VALUES ($1,$2,$3,$4,$5,$6,$6,$6,$7,'CLOSED',$3,$4,now(),now(),'PERMANENT') RETURNING id`,
+        [who.orgId, id, who.userId, who.userName, person, quantity, input.notes]);
+      await insertMovement(tx, who, {
+        item_id: id, movement_type: "ISSUE", quantity, request_id: rows[0].id, person_requesting: person,
+        movement_date: input.movement_date, notes: input.notes,
+        // One id for the whole form: a second submission is refused at its first line.
+        operation_id: index === 0 ? input.operation_id : undefined,
+      });
+      await audit(tx, who, "give_permanently", "inventory_request", rows[0].id, { person, quantity });
+    }
+    return { people: input.people.length, quantity: total };
+  });
+}
+
 export function returnRequest(db: Pool, who: Identity, id: string, input: RequestMovement) {
   return transaction(db, async (tx) => {
     const request = await lockRequest(tx, who, id, ["PARTIALLY_ISSUED", "ISSUED"]);
@@ -579,7 +657,7 @@ export async function dashboard(db: Pool, who: Identity) {
   };
 }
 
-const purposeName = (column: string) => `CASE ${column} WHEN 'OFFICE' THEN 'Office use' WHEN 'OUTSIDE' THEN 'Outside office' END`;
+const purposeName = (column: string) => `CASE ${column} WHEN 'OFFICE' THEN 'Office use' WHEN 'OUTSIDE' THEN 'Outside office' WHEN 'PERMANENT' THEN 'Given permanently' END`;
 const REPORTS: Record<string, { sql: string; dated: boolean }> = {
   stock: {
     dated: false,

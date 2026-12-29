@@ -43,14 +43,18 @@ const options = <T extends string>(map: Record<T, [string, Variant]>) =>
 export const stockStatusOptions = options(STOCK);
 export const requestStatusOptions = options(REQUEST);
 const OFFICE_USE: [string, Variant] = ["Office use", "softInfo"];
+const PERMANENT: [string, Variant] = ["Given permanently", "secondary"];
 /** Office use is an ISSUE with its own name; the value carries both parts. */
 export const movementTypeOptions = options(MOVEMENT).flatMap((option) => (option.value === "ISSUE"
-  ? [{ value: "ISSUE:OUTSIDE", label: option.label }, { value: "ISSUE:OFFICE", label: OFFICE_USE[0] }] : [option]));
+  ? [{ value: "ISSUE:OUTSIDE", label: option.label }, { value: "ISSUE:OFFICE", label: OFFICE_USE[0] },
+      { value: "ISSUE:PERMANENT", label: PERMANENT[0] }] : [option]));
 type MovementKind = Pick<InventoryMovement, "movement_type" | "issue_type">;
 const movementEntry = (m: MovementKind) =>
-  (m.movement_type === "ISSUE" && m.issue_type === "OFFICE" ? OFFICE_USE : MOVEMENT[m.movement_type]);
+  (m.movement_type !== "ISSUE" ? MOVEMENT[m.movement_type]
+    : m.issue_type === "OFFICE" ? OFFICE_USE : m.issue_type === "PERMANENT" ? PERMANENT : MOVEMENT.ISSUE);
 export const movementLabel = (m: MovementKind) => movementEntry(m)[0];
-export const issueLabel = (type: IssueType) => (type === "OFFICE" ? "Office use" : "Outside office");
+export const issueLabel = (type: IssueType) =>
+  ({ OFFICE: "Office use", OUTSIDE: "Outside office", PERMANENT: PERMANENT[0] })[type];
 /** Where the rest of the stock is, or nothing when all of it is on the shelf. */
 export const outSummary = (item: Pick<InventoryItem, "office_quantity" | "outside_quantity">) => [
   item.office_quantity > 0 && `${quantity(item.office_quantity)} in office use`,
