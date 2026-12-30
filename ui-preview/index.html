@@ -105,7 +105,7 @@ th{font-size:12px;color:var(--soft);white-space:nowrap}
 <div class="app">
   <aside><div class="logo"><i>S</i><span id="org">StockNest</span></div><nav id="nav" aria-label="Main"></nav></aside>
   <div>
-    <div class="note">Design preview with sample data. Nothing here touches your real stock. Your changes stay in this browser after a refresh. <button type="button" class="btn" data-do="reset" style="min-height:28px">Reset sample data</button></div>
+    <div class="note">Design preview with sample data. Nothing here touches your real stock. Your changes stay in this browser after a refresh. <button type="button" class="btn" data-do="backup" style="min-height:28px">Back up</button> <button type="button" class="btn" data-do="restorefile" style="min-height:28px">Restore</button> <button type="button" class="btn" data-do="reset" style="min-height:28px">Reset sample data</button><input type="file" id="restorefile" accept=".json" hidden></div>
     <header>
       <form id="scan"><input id="q" autocomplete="off" aria-label="Scan a barcode or search" placeholder="Scan a barcode, or type a name and press Enter"><button class="btn main">Find</button></form>
       <button class="btn" data-do="camera">Camera scan</button>
@@ -350,14 +350,14 @@ function itemForm(id,code=""){
   editing = {id:i?i.id:null,image:i?i.image:""};
   const v = i || {code,name:"",description:"",cat:"",unit:"piece",min:0,project:"",notes:"",sku:"",cost:"",price:"",loc:""};
   const t = (key,label,value,x="") => `<div class="field"><label for="i-${key}">${label}</label><input id="i-${key}" value="${esc(value)}" autocomplete="off" ${x}></div>`;
-  open(`<h2>${i?"Edit item":"Add item"}</h2><p class="muted">${i?"Stock and location have their own buttons, so each change is recorded.":"Later stock changes are recorded in the history."}</p>
+  open(`<h2>${i?"Edit item":"Add item"}</h2><p class="muted">${i?"Stock has its own buttons. A change of location is recorded in the history.":"Later stock changes are recorded in the history."}</p>
     <div class="fields">${t("code","Barcode (scan, type, or leave empty)",v.code)}${t("name","Item name *",v.name)}
     <div class="field wide"><label for="i-photo">Product photo</label><input type="file" id="i-photo" accept="image/png,image/jpeg,image/webp">${editing.image?`<p><img class="photo" id="i-shown" src="${esc(editing.image)}" alt="Product photo"> ${btn("Remove photo","nophoto")}</p>`:""}</div>
     <div class="field wide"><label for="i-description">Description / specification</label><textarea id="i-description">${esc(v.description)}</textarea></div>
     ${t("cat","Category",v.cat,'list="i-cats"')}<datalist id="i-cats">${options(categories.map(c=>c.name))}</datalist>
     ${t("unit","Unit *",v.unit,'list="i-units"')}<datalist id="i-units">${options(["piece","box","metre","kg","litre","set","roll","sheet"])}</datalist>
     ${i?"":t("opening","Opening quantity *","0",'inputmode="decimal"')}${t("min","Warn me when stock reaches *",v.min,'inputmode="decimal"')}
-    ${i?"":t("loc","Storage location",v.loc)}${t("project","Project",v.project)}${t("sku","SKU (optional)",v.sku)}${t("cost","Cost price (optional)",v.cost,'inputmode="decimal"')}${t("price","Selling price (optional)",v.price,'inputmode="decimal"')}
+    ${t("loc","Storage location (pick one, or type a new one)",v.loc,'list="i-locs"')}<datalist id="i-locs">${options(locations.map(l=>l.name))}</datalist>${t("project","Project",v.project)}${t("sku","SKU (optional)",v.sku)}${t("cost","Cost price (optional)",v.cost,'inputmode="decimal"')}${t("price","Selling price (optional)",v.price,'inputmode="decimal"')}
     <div class="field wide"><label for="i-notes">Notes</label><textarea id="i-notes">${esc(v.notes)}</textarea></div></div>
     <div class="error" id="error" role="alert"></div><div class="foot">${btn("Cancel","close")}${btn("Save item","saveitem","","main")}</div>`);
 }
@@ -373,7 +373,11 @@ function saveItem(){
   const data = {name,unit,min:Number(min),code,image:editing.image,description:get("description"),cat:get("cat"),project:get("project"),notes:get("notes"),sku:get("sku"),cost:get("cost"),price:get("price")};
   if(data.cat && !categories.some(c=>c.name===data.cat)) categories.push({name:data.cat,color:"#5b6b63"});
   let target = i;
-  if(i) Object.assign(i,data);
+  if(i){
+    Object.assign(i,data);
+    const to=addPlace(get("loc"));
+    if(to!==i.loc){ moved.unshift({item:i.id,date:today(),from:i.loc,to,qty:i.qty,person:me(),by:me(),reason:"Changed in Edit item",notes:""}); i.loc=to; }
+  }
   else { target = make(nextId(items),name,code,unit,Number(get("opening")),data.min,get("loc"),data.cat,data); target.by=me(); items.push(target); target.loc=addPlace(target.loc); }
   close(); history.replaceState(null,"","#item/"+target.id); render(); saved(`<b>${esc(name)}</b> is saved.`);
 }
@@ -967,6 +971,23 @@ function restore(){
   }catch{ /* unreadable saved data: start from the samples */ }
 }
 ACTIONS.reset = () => ask("Reset sample data?","Everything you added in this preview is removed.","Yes, reset",()=>{ keeping=false; try{localStorage.removeItem(STORE)}catch{} location.reload(); });
+/* A copy of everything in a file, to keep safe or to load again. */
+ACTIONS.backup = () => {
+  persist();
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([localStorage.getItem(STORE)],{type:"application/json"}));
+  link.download="stocknest-backup.json"; link.click(); URL.revokeObjectURL(link.href);
+};
+ACTIONS.restorefile = () => $("#restorefile").click();
+function loadBackup(text){
+  let ok=false; try{ ok=Array.isArray(JSON.parse(text).orgs); }catch{}
+  if(!ok) return notice("Restore","That file is not a StockNest backup.");
+  ask("Restore this backup?","It replaces everything in this preview now.","Yes, restore",()=>{
+    try{ localStorage.setItem(STORE,text); }catch{ return notice("Restore","This browser has no room for that backup."); }
+    keeping=false; location.reload();
+  });
+}
+$("#restorefile").addEventListener("change",e=>{ const f=e.target.files[0]; e.target.value=""; if(f) f.text().then(loadBackup); });
 ["click","change","submit"].forEach(type=>document.addEventListener(type,persist));
 window.addEventListener("pagehide",persist);
 // A "More" menu closes when something else is clicked, one of its choices included.
