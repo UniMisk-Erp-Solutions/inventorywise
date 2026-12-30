@@ -86,6 +86,7 @@ th{font-size:12px;color:var(--soft);white-space:nowrap}
 .sentence{font-size:17px;background:var(--bg);border-radius:10px;padding:16px;margin-top:14px}
 .tick{width:52px;height:52px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:26px;margin:0 auto 8px}
 .split{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;align-items:start}
+.picklist{max-height:330px;overflow-y:auto}
 .sheet{width:105mm;height:148.5mm;border:1px solid var(--line);background:#fff;overflow:hidden;margin:auto}
 .page{width:210mm;height:297mm;position:relative;background:#fff;overflow:hidden}
 .screen-scale{transform:scale(.5);transform-origin:0 0}
@@ -585,13 +586,12 @@ function labelsView(id){
   if(id && lab.opened!==id && item(id)){ lab.opened=id; if(!lab.chosen.some(c=>c.id===Number(id))) lab.chosen.push({id:Number(id),copies:"stock"}); }
   return `<h1>Print labels</h1><p class="sub">Choose items or locations, pick the sticker sheet, then print. Code 128 and EAN-13 bars can be scanned. The QR picture is only a sample.</p>
     <div class="filters"><input type="search" data-lab="search" aria-label="Search items to label" placeholder="Search name or barcode" value="${esc(lab.search)}">${btn("Add all shown","labaddall")}</div>
-    <div class="split"><div>${card("1. Choose items",`<div id="labfound">${labFound()}</div>`)}<div id="labchosen">${labChosen()}</div></div>
-    <div>${card("3. Sticker sheet",`<div class="pad"><select data-lab="preset" aria-label="Sticker sheet">${options([...SHEETS.map((s,k)=>[k,`${s[0]*s[1]} per page (${s[2]} × ${s[3]} mm)`]),["custom","My own size"]],lab.preset)}</select>
+    <div class="split"><div>${card("1. Choose items",`<div id="labfound" class="picklist">${labFound()}</div>`)}${card("3. Sticker sheet",`<div class="pad"><select data-lab="preset" aria-label="Sticker sheet">${options([...SHEETS.map((s,k)=>[k,`${s[0]*s[1]} per page (${s[2]} × ${s[3]} mm)`]),["custom","My own size"]],lab.preset)}</select>
       <div class="fields">${SIZES.map(([k,t])=>`<div class="field"><label for="z-${k}">${t} ${k==="columns"||k==="rows"?"":"(mm)"}</label><input id="z-${k}" data-size="${k}" inputmode="decimal" value="${Number.isNaN(lab.sheet[k])?"":lab.sheet[k]}"></div>`).join("")}
       <div class="field"><label for="z-start">Start at sticker number</label><input id="z-start" data-lab="start" inputmode="numeric" value="${esc(lab.start)}"></div>
       <div class="field"><label for="z-type">Barcode type</label><select id="z-type" data-lab="type">${options([["code128","Code 128"],["qr","QR code (sample only)"],["ean13","EAN-13"]],lab.type)}</select></div>
-      <div class="field wide"><label><input type="checkbox" data-lab="name" ${lab.name?"checked":""}> Show the name</label><br><label><input type="checkbox" data-lab="sku" ${lab.sku?"checked":""}> Show the code and SKU</label><br><label><input type="checkbox" data-lab="place" ${lab.place?"checked":""}> Show the storage location</label></div></div></div>`)}
-    <div id="labpreview">${labPreview()}</div></div></div>`;
+      <div class="field wide"><label><input type="checkbox" data-lab="name" ${lab.name?"checked":""}> Show the name</label><br><label><input type="checkbox" data-lab="sku" ${lab.sku?"checked":""}> Show the code and SKU</label><br><label><input type="checkbox" data-lab="place" ${lab.place?"checked":""}> Show the storage location</label></div></div></div>`)}</div>
+    <div><div id="labchosen">${labChosen()}</div><div id="labpreview">${labPreview()}</div></div></div>`;
 }
 const labMatches = () => items.filter(i=>!i.archived&&(i.name+" "+i.code).toLowerCase().includes(lab.search.toLowerCase()));
 const labFound = () => labMatches().map(i=>`<div class="row"><div class="grow"><b>${esc(i.name)}</b><div class="muted">${esc(i.code||"No barcode yet")}</div></div>${btn("Add","labadd",i.id,"",lab.chosen.some(c=>c.id===i.id))}</div>`).join("")+locations.filter(l=>l.name.toLowerCase().includes(lab.search.toLowerCase())).map(l=>`<div class="row"><div class="grow"><b>${esc(l.name)}</b><div class="muted">Location · ${esc(l.code||l.name)}</div></div>${btn("Add","labplace",l.name,"",lab.places.some(p=>p.name===l.name))}</div>`).join("")||empty("Nothing found.");
