@@ -105,7 +105,7 @@ th{font-size:12px;color:var(--soft);white-space:nowrap}
 <div class="app">
   <aside><div class="logo"><i>S</i><span id="org">StockNest</span></div><nav id="nav" aria-label="Main"></nav></aside>
   <div>
-    <div class="note">Design preview with sample data. Nothing here touches your real stock. Your changes stay in this browser after a refresh. <button type="button" class="btn" data-do="backup" style="min-height:28px">Back up</button> <button type="button" class="btn" data-do="restorefile" style="min-height:28px">Restore</button> <button type="button" class="btn" data-do="reset" style="min-height:28px">Reset sample data</button><input type="file" id="restorefile" accept=".json" hidden></div>
+    <div class="note">Design preview with sample data. Nothing here touches your real stock. <b id="sync" role="status">Connecting to the server…</b> <button type="button" class="btn" data-do="backup" style="min-height:28px">Back up</button> <button type="button" class="btn" data-do="restorefile" style="min-height:28px">Restore</button> <button type="button" class="btn" data-do="reset" style="min-height:28px">Reload from server</button><input type="file" id="restorefile" accept=".json" hidden></div>
     <header>
       <form id="scan"><input id="q" autocomplete="off" aria-label="Scan a barcode or search" placeholder="Scan a barcode, or type a name and press Enter"><button class="btn main">Find</button></form>
       <button class="btn" data-do="camera">Camera scan</button>
@@ -365,6 +365,7 @@ function saveItem(){
   const get = k => $("#i-"+k) ? $("#i-"+k).value.trim() : "";
   const fail = m => { $("#error").textContent=m; };
   const i = item(editing.id), name=get("name"), unit=get("unit"), min=get("min"), code=get("code");
+  if(editing.uploading) return fail("The photo is still saving. Press Save item again.");
   if(!name || !unit) return fail("Fill in the name and unit.");
   if(!isZeroOrMore(min)) return fail("The warning level must be 0 or more.");
   if(!i && !isZeroOrMore(get("opening"))) return fail("The opening quantity must be 0 or more.");
@@ -932,7 +933,11 @@ document.addEventListener("change",e=>{
   if(el.id==="role"){ role=el.value; picked.clear(); close(); render(); return; }
   if(el.id==="i-photo"){ const file=el.files[0]; if(!file)return;
     if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>5e6){ $("#error").textContent="Choose a JPG, PNG or WebP photo under 5 MB."; el.value=""; return; }
-    const reader=new FileReader(), target=editing; reader.onload=()=>{target.image=reader.result}; reader.readAsDataURL(file); return; }
+    const target=editing; target.uploading=true;
+    keepPhoto(file).then(url=>{target.image=url})
+      .catch(()=>{ el.value=""; if($("#error")) $("#error").textContent="The photo could not be saved. Check the preview server is running, then choose it again."; })
+      .finally(()=>{target.uploading=false});
+    return; }
   if(el.tagName==="SELECT"||el.type==="checkbox"||el.type==="date") edited(e);
 });
 document.addEventListener("keydown",e=>{
@@ -970,7 +975,7 @@ function restore(){
     liveData().forEach((a,k)=>a.splice(0,a.length,...org.data[k]));
   }catch{ /* unreadable saved data: start from the samples */ }
 }
-ACTIONS.reset = () => ask("Reset sample data?","Everything you added in this preview is removed.","Yes, reset",()=>{ keeping=false; try{localStorage.removeItem(STORE)}catch{} location.reload(); });
+ACTIONS.reset = () => ask("Reload from the server?","This browser's copy is cleared and the server copy is loaded again.","Yes, reload",()=>{ keeping=false; try{localStorage.removeItem(STORE);localStorage.removeItem(SYNC)}catch{} location.reload(); });
 /* A copy of everything in a file, to keep safe or to load again. */
 ACTIONS.backup = () => {
   persist();
@@ -988,15 +993,67 @@ function loadBackup(text){
   });
 }
 $("#restorefile").addEventListener("change",e=>{ const f=e.target.files[0]; e.target.value=""; if(f) f.text().then(loadBackup); });
+/* ---------- keep a copy on the server ---------- */
+const SYNC = "stocknest-preview-version";
+const SAMPLES = JSON.stringify(items.map(i=>i.name));
+let synced = null, timer = 0;          // synced: the server version this page is up to date with
+const status = text => { const el=$("#sync"); if(el) el.textContent=text; };
+const shared = () => ({orgs:orgs.map(o=>({...o,data:o===org?liveData():o.data})),current:orgs.indexOf(org)});
+const offline = () => status("Server not reachable: saved in this browser only.");
+const untouched = () => orgs.length===1 && JSON.stringify(liveData()[0].map(i=>i.name))===SAMPLES;
+async function push(){
+  if(!keeping||synced===null||(synced===0&&untouched())) return;
+  try{
+    const answer = await fetch("/state",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({base:synced,data:shared()})});
+    if(answer.status===409){ synced=null; return status("Newer data was saved from another browser. Refresh this page."); }
+    if(!answer.ok) return offline();
+    synced=(await answer.json()).version; localStorage.setItem(SYNC,synced); status("Saved on the server.");
+  }catch{ offline(); }
+}
+function later(){ clearTimeout(timer); timer=setTimeout(push,800); }
+async function connect(){
+  let server;
+  try{ const answer=await fetch("/state"); if(!answer.ok) return offline(); server=await answer.json(); }
+  catch{ return offline(); }
+  await movePhotos();
+  const mine = Number(localStorage.getItem(SYNC)||0);
+  // an empty server is filled from a browser that has its own items, never from the samples
+  if(!server.version && untouched()){ synced=0; return status("Server is empty. It fills from the browser that has your items."); }
+  if(server.version===mine || !server.version){ synced=server.version; return push(); }
+  // the server has something newer: show that, keeping what was here aside
+  try{
+    if(!untouched()) localStorage.setItem("stocknest-preview-replaced",JSON.stringify(shared()));
+    localStorage.setItem(STORE,JSON.stringify({...server.data,role,signedIn}));
+    localStorage.setItem(SYNC,server.version);
+  }catch{ return offline(); }
+  keeping=false; location.reload();
+}
+["click","change","submit"].forEach(type=>document.addEventListener(type,later));
 ["click","change","submit"].forEach(type=>document.addEventListener(type,persist));
 window.addEventListener("pagehide",persist);
 // A "More" menu closes when something else is clicked, one of its choices included.
 const closeMenus = keep => document.querySelectorAll("details.more[open]").forEach(d=>{ if(d!==keep) d.open=false; });
 document.addEventListener("click",e=>closeMenus(e.target.closest("summary")?e.target.closest("details.more"):null));
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeMenus(); });
+/* Photos are files in the server's photo folder. The browser keeps only the link. */
+async function keepPhoto(photo){
+  const answer = await fetch("/photos",{method:"POST",headers:{"content-type":photo.type},body:photo});
+  if(!answer.ok) throw new Error("not saved");
+  return (await answer.json()).url;
+}
+// Photos added earlier are still inside the browser data: move each one out.
+async function movePhotos(){
+  const all = [...items, ...orgs.filter(o=>o!==org).flatMap(o=>o.data?.[0]||[])];
+  const old = all.filter(i=>String(i.image).startsWith("data:"));
+  for(const i of old){
+    try{ i.image = await keepPhoto(await (await fetch(i.image)).blob()); }catch{ /* stays where it is, tried again next time */ }
+  }
+  if(old.length){ persist(); later(); if(!$("#error")) render(); }
+}
 restore();
 items.forEach(i=>{ i.loc=addPlace(i.loc); });
 render();
+connect();
 </script>
 </body>
 </html>
