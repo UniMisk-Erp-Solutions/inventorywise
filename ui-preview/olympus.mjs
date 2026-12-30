@@ -51,6 +51,12 @@ async function start() {
   pool.on("error", () => {});
   const connection = {
     pool,
+    // what the main app's backend needs, kept in memory only
+    settings: {
+      DATABASE_URL: `postgres://${encodeURIComponent(db.env.POSTGRES_USER)}:${encodeURIComponent(db.env.POSTGRES_PASSWORD)}@127.0.0.1:${dbPort}/${db.env.POSTGRES_DB}`,
+      S3_ENDPOINT: `http://127.0.0.1:${s3Port}`, S3_REGION: "garage", S3_BUCKET: bucket,
+      S3_ACCESS_KEY: s3.env.GARAGE_DEFAULT_ACCESS_KEY, S3_SECRET_KEY: s3.env.GARAGE_DEFAULT_SECRET_KEY,
+    },
     s3: (method, name, body) => request(s3Port, s3.env.GARAGE_DEFAULT_ACCESS_KEY, s3.env.GARAGE_DEFAULT_SECRET_KEY, method, name, body),
     close: () => { tunnel.kill(); return pool.end(); },
   };

@@ -3,7 +3,7 @@ import { MutateOptions, useMutation, useQuery, useQueryClient } from "@tanstack/
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  BarcodeResult, inventoryApi, InventoryDashboard, InventoryItem, InventoryItemDetails, InventoryMovement,
+  BarcodeResult, inventoryApi, InventoryDashboard, InventoryItem, LocationChange, InventoryItemDetails, InventoryMovement,
   InventoryRequest, Page, Params,
 } from "@/lib/inventoryApi";
 
@@ -39,6 +39,7 @@ export function useInventoryAccess() {
     isLoading,
     userId: data?.user_id,
     userName: data?.user_name ?? "",
+    role: data?.role,
     can: (permission: string) => data?.permissions.includes(permission) ?? false,
   };
 }
@@ -103,3 +104,19 @@ export function useInventoryWrite<T = unknown>(success: string) {
   };
   return { mutate, isPending: mutation.isPending };
 }
+
+/** Loans that still have something to come back. */
+export function useOutNow() {
+  const issued = useInventoryRequests({ status: "ISSUED", page_size: 100 }).data?.rows ?? [];
+  const partly = useInventoryRequests({ status: "PARTIALLY_ISSUED", page_size: 100 }).data?.rows ?? [];
+  return [...issued, ...partly].filter((r) => r.quantity_to_return > 0);
+}
+
+export interface NamedRow { name: string; items: number; color?: string | null; type?: string | null; code?: string | null; parent?: string | null; capacity?: string | null }
+export const useCategories = () => useInventoryQuery<NamedRow[]>("/categories");
+export const usePlaces = () => useInventoryQuery<NamedRow[]>("/places");
+export const useStockCounts = (enabled: boolean) => useInventoryQuery<{
+  id: string; created_at: string; checked: number; differences: number; counted_by: string | null;
+}[]>("/counts", {}, enabled);
+export const useLocationChanges = (enabled: boolean) =>
+  useInventoryQuery<(LocationChange & { item_name: string })[]>("/location-changes", {}, enabled);

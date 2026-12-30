@@ -1,84 +1,102 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import {
-  Printer,
-  Settings,
-  ChevronDown,
-  Building2,
-  ChevronLeft,
-  ChevronRight,
-  Search,
-  LogOut,
-  Plus,
-  Box,
-  Shield,
-  Warehouse,
-  Boxes,
-  ScanBarcode,
-  ClipboardList,
-  History,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { Plus } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useMasterAdmin } from "@/hooks/useMasterAdmin";
+import { useInventoryAccess, useInventoryDashboard, useOutNow } from "@/hooks/useInventory";
 
-interface NavItem {
-  title: string;
-  href: string;
-  icon: React.ComponentType<{ className?: string }>;
-  badge?: string;
+type NavItem = [title: string, href: string, permission?: string, count?: number];
+
+/** Menu, scan box and page, laid out as in the agreed design. */
+export function AppLayout({ children }: { children: React.ReactNode }) {
+  const { organizations, currentOrg, setCurrentOrg, refreshOrganizations, signOut } = useAuth();
+  const { data: isMasterAdmin } = useMasterAdmin();
+  const { can, role } = useInventoryAccess();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const waiting = useInventoryDashboard().data?.pending_requests;
+  const out = useOutNow().length;
+
+  const groups: [string, NavItem[]][] = [
+    ["", [
+      ["Home", "/inventory"], ["Items", "/inventory/items"], ["Who has what", "/inventory/holding", undefined, out],
+      ["Requests", "/inventory/requests", undefined, waiting], ["History and reports", "/inventory/history", "movements.view"],
+      ["Print labels", "/inventory/labels"],
+    ]],
+    ["Manage", [
+      ["Categories", "/inventory/categories"], ["Locations", "/inventory/locations"],
+      ["Stock count", "/inventory/count", "stock.adjust"], ["Settings", "/settings"],
+      ...(isMasterAdmin ? [["Admin panel", "/admin"] as NavItem] : []),
+    ]],
+  ];
+  const on = (href: string) => pathname === href || (href === "/inventory/items" && /^\/inventory\/(items\/|bulk)/.test(pathname));
+
+  return (
+    <div className="sr app">
+      <aside>
+        <div className="logo"><i>{currentOrg?.name?.[0]?.toUpperCase() ?? "S"}</i><span>{currentOrg?.name ?? "StockNest"}</span></div>
+        <nav aria-label="Main">
+          {groups.map(([group, links]) => (
+            <div key={group}>
+              {group && <h4>{group}</h4>}
+              {links.filter(([, , permission]) => !permission || can(permission)).map(([title, href, , count]) => (
+                <Link key={href} to={href} className={on(href) ? "on" : ""} aria-current={on(href) ? "page" : undefined}>
+                  {title}{!!count && <span className="count">{count}</span>}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </nav>
+      </aside>
+
+      <div>
+        <header>
+          <form role="search" onSubmit={(e) => {
+            e.preventDefault();
+            const text = String(new FormData(e.currentTarget).get("search") ?? "").trim();
+            if (text) navigate(`/inventory/items?search=${encodeURIComponent(text)}`);
+            e.currentTarget.reset();
+          }}>
+            <input name="search" autoComplete="off" aria-label="Scan a barcode or search" placeholder="Scan a barcode, or type a name and press Enter" />
+            <button className="btn main">Find</button>
+          </form>
+          <Link className="btn" to="/inventory/scan">Camera scan</Link>
+          <div className="role flex flex-wrap items-center gap-2">
+            {(organizations.length !== 1 || isMasterAdmin) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" className="btn">{currentOrg?.name ?? "No Organization"} ▾</button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  {organizations.map((org) => (
+                    <DropdownMenuItem key={org.id} onClick={() => setCurrentOrg(org)}>{org.name}</DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <CreateOrgDialog onCreated={refreshOrganizations} />
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            {role && <span className="chip grey">{ROLE_NAMES[role] ?? role}</span>}
+            <button type="button" className="btn" onClick={async () => { await signOut(); navigate("/auth"); }}>Sign out</button>
+          </div>
+        </header>
+        <main>{children}</main>
+      </div>
+    </div>
+  );
 }
 
-// The old pages (Dashboard, Products, Check In and so on) are left out of the menu. Their addresses and data remain.
-const mainNavItems: NavItem[] = [
-  { title: "Home", href: "/inventory", icon: Warehouse },
-  { title: "Scan barcode", href: "/inventory/scan", icon: ScanBarcode },
-  { title: "Items", href: "/inventory/items", icon: Boxes },
-  { title: "Requests", href: "/inventory/requests", icon: ClipboardList },
-  { title: "History and reports", href: "/inventory/history", icon: History },
-  { title: "Print labels", href: "/inventory/labels", icon: Printer },
-];
-
-const manageNavItems: NavItem[] = [
-  { title: "Settings", href: "/settings", icon: Settings },
-];
-
-const adminNavItem: NavItem = {
-  title: "Admin Panel",
-  href: "/admin",
-  icon: Shield,
-};
+const ROLE_NAMES: Record<string, string> = { org_admin: "Admin", inventory_manager: "Manager", staff: "Staff", viewer: "Viewer" };
 
 function CreateOrgDialog({ onCreated }: { onCreated: () => void }) {
   const [open, setOpen] = useState(false);
@@ -92,26 +110,15 @@ function CreateOrgDialog({ onCreated }: { onCreated: () => void }) {
     
     setLoading(true);
     try {
-      // Create organization
-      const { data: org, error: orgError } = await supabase
-        .from("organizations")
-        .insert({ name: name.trim(), mode })
-        .select()
-        .single();
+      // One database function makes the organisation and its admin together: the access
+      // rules do not let a new user read or join an organisation in separate steps.
+      const { error } = await supabase.rpc("create_organization_with_admin", {
+        _name: name.trim(),
+        _mode: mode,
+        _user_id: user.id,
+      });
 
-      if (orgError) throw orgError;
-
-      // Add current user as org_admin
-      const { error: memberError } = await supabase
-        .from("org_members")
-        .insert({
-          org_id: org.id,
-          user_id: user.id,
-          role: "org_admin",
-          status: "active",
-        });
-
-      if (memberError) throw memberError;
+      if (error) throw error;
 
       toast.success("Organization created successfully!");
       setOpen(false);
@@ -174,257 +181,5 @@ function CreateOrgDialog({ onCreated }: { onCreated: () => void }) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function TopBar() {
-  const { user, signOut } = useAuth();
-  const navigate = useNavigate();
-  
-  const handleSignOut = async () => {
-    await signOut();
-    navigate("/auth");
-  };
-
-  const userInitials = user?.user_metadata?.full_name
-    ? user.user_metadata.full_name.split(" ").map((n: string) => n[0]).join("")
-    : user?.email?.slice(0, 2).toUpperCase() || "U";
-
-  return (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-4 border-b border-border bg-background/95 backdrop-blur-sm px-6">
-      <form className="flex-1 max-w-md" role="search" onSubmit={(e) => {
-        e.preventDefault();
-        const text = String(new FormData(e.currentTarget).get("search") ?? "").trim();
-        if (text) navigate(`/inventory/items?search=${encodeURIComponent(text)}`);
-        e.currentTarget.reset();
-      }}>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input name="search" aria-label="Find an item" placeholder="Type a name and press Enter" className="pl-9 bg-muted/50 border-0 focus-visible:ring-1" />
-        </div>
-      </form>
-
-      <div className="flex items-center gap-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="gap-2 pl-2 pr-3">
-              <Avatar className="h-7 w-7">
-                <AvatarImage src={user?.user_metadata?.avatar_url} />
-                <AvatarFallback className="bg-primary/10 text-primary text-xs">
-                  {userInitials}
-                </AvatarFallback>
-              </Avatar>
-              <span className="text-sm font-medium hidden sm:inline">
-                {user?.user_metadata?.full_name || user?.email?.split("@")[0]}
-              </span>
-              <ChevronDown className="h-3 w-3 text-muted-foreground" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel>
-              <div>
-                <p className="font-medium">{user?.user_metadata?.full_name || "User"}</p>
-                <p className="text-xs text-muted-foreground">{user?.email}</p>
-              </div>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => navigate("/settings")}>
-              <Settings className="mr-2 h-4 w-4" />
-              Settings
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleSignOut} className="text-destructive">
-              <LogOut className="mr-2 h-4 w-4" />
-              Sign out
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </header>
-  );
-}
-
-export function AppLayout({ children }: { children: React.ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false);
-
-  return (
-    <div className="flex h-screen w-full bg-background">
-      <aside
-        className={cn(
-          "flex flex-col border-r border-sidebar-border bg-sidebar transition-all duration-300 shrink-0",
-          collapsed ? "w-16" : "w-64"
-        )}
-      >
-        <SidebarContent collapsed={collapsed} setCollapsed={setCollapsed} />
-      </aside>
-
-      <div className="flex flex-1 flex-col min-w-0">
-        <TopBar />
-        <main className="flex-1 overflow-auto p-6">{children}</main>
-      </div>
-    </div>
-  );
-}
-
-function AdminNavSection({
-  collapsed,
-  isActive,
-}: {
-  collapsed: boolean;
-  isActive: (href: string) => boolean;
-}) {
-  const { data: isMasterAdmin } = useMasterAdmin();
-
-  if (!isMasterAdmin) return null;
-
-  return (
-    <div className="space-y-1">
-      <Link
-        to={adminNavItem.href}
-        className={cn(
-          "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-all duration-200",
-          "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-          isActive(adminNavItem.href)
-            ? "bg-primary text-primary-foreground font-medium"
-            : "text-sidebar-foreground/70"
-        )}
-      >
-        <adminNavItem.icon className="h-4 w-4 shrink-0" />
-        {!collapsed && <span className="flex-1">{adminNavItem.title}</span>}
-      </Link>
-    </div>
-  );
-}
-
-function SidebarContent({
-  collapsed,
-  setCollapsed,
-}: {
-  collapsed: boolean;
-  setCollapsed: (v: boolean) => void;
-}) {
-  const location = useLocation();
-  const { organizations, currentOrg, setCurrentOrg, refreshOrganizations } = useAuth();
-  const { data: isMasterAdmin } = useMasterAdmin();
-  const isActive = (href: string) =>
-    location.pathname === href || (href === "/inventory/items" && location.pathname.startsWith(`${href}/`));
-
-  const NavLink = ({ item }: { item: NavItem }) => (
-    <Link
-      to={item.href}
-      className={cn(
-        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-all duration-200",
-        "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-        isActive(item.href)
-          ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-          : "text-sidebar-foreground/70"
-      )}
-    >
-      <item.icon className="h-4 w-4 shrink-0" />
-      {!collapsed && (
-        <>
-          <span className="flex-1">{item.title}</span>
-          {item.badge && (
-            <Badge variant="soft" className="text-[10px] px-1.5 py-0">
-              {item.badge}
-            </Badge>
-          )}
-        </>
-      )}
-    </Link>
-  );
-
-  return (
-    <>
-      <div className="flex items-center gap-3 border-b border-sidebar-border px-4 py-4">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground shrink-0">
-          <Box className="h-5 w-5" />
-        </div>
-        {!collapsed && (
-          <div className="flex-1 min-w-0">
-            {/* Only show org switcher for users with multiple orgs or master admins */}
-            {(organizations.length > 1 || isMasterAdmin) ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button className="flex w-full items-center gap-2 rounded-md hover:bg-sidebar-accent px-2 py-1 transition-colors">
-                    <div className="flex-1 text-left min-w-0">
-                      <p className="text-sm font-semibold truncate">
-                        {currentOrg?.name || "Select Organization"}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {currentOrg?.mode || "No org selected"}
-                      </p>
-                    </div>
-                    <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-56">
-                  <DropdownMenuLabel>Organizations</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {organizations.map((org) => (
-                    <DropdownMenuItem
-                      key={org.id}
-                      onClick={() => setCurrentOrg(org)}
-                      className={cn(
-                        "cursor-pointer",
-                        currentOrg?.id === org.id && "bg-accent"
-                      )}
-                    >
-                      <Building2 className="mr-2 h-4 w-4" />
-                      <div className="flex-1">
-                        <p className="text-sm font-medium">{org.name}</p>
-                        <p className="text-xs text-muted-foreground">{org.mode}</p>
-                      </div>
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuSeparator />
-                  <CreateOrgDialog onCreated={refreshOrganizations} />
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <div className="px-2 py-1">
-                <p className="text-sm font-semibold truncate">
-                  {currentOrg?.name || "No Organization"}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {currentOrg?.mode || ""}
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-6 scrollbar-thin">
-        <div className="space-y-1">
-          {mainNavItems.map((item) => (
-            <NavLink key={item.href} item={item} />
-          ))}
-        </div>
-
-        <div className="space-y-1">
-          {!collapsed && <p className="px-3 py-1.5 text-xs font-semibold text-muted-foreground">Manage</p>}
-          {manageNavItems.map((item) => (
-            <NavLink key={item.href} item={item} />
-          ))}
-          <AdminNavSection collapsed={collapsed} isActive={isActive} />
-        </div>
-      </nav>
-
-      <div className="border-t border-sidebar-border p-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full justify-center"
-          onClick={() => setCollapsed(!collapsed)}
-        >
-          {collapsed ? (
-            <ChevronRight className="h-4 w-4" />
-          ) : (
-            <ChevronLeft className="h-4 w-4" />
-          )}
-        </Button>
-      </div>
-    </>
   );
 }

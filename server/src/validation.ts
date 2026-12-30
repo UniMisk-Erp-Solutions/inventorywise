@@ -10,13 +10,13 @@ const threeDecimals = (n: number) => Math.abs(n * 1000 - Math.round(n * 1000)) <
 
 const amount = z.number({ invalid_type_error: "Quantity must be a number" })
   .finite().max(MAX, "Quantity is too large").refine(threeDecimals, "Use at most 3 decimal places");
-const positive = amount.refine((n) => n > 0, "Quantity must be greater than zero");
-const zeroOrMore = amount.refine((n) => n >= 0, "Quantity cannot be negative");
-const signed = amount.refine((n) => n !== 0 && n >= -MAX, "Adjustment cannot be zero");
+export const positive = amount.refine((n) => n > 0, "Quantity must be greater than zero");
+export const zeroOrMore = amount.refine((n) => n >= 0, "Quantity cannot be negative");
+export const signed = amount.refine((n) => n !== 0 && n >= -MAX, "Adjustment cannot be zero");
 
-const text = (max = 200) =>
+export const text = (max = 200) =>
   z.string().trim().max(max).nullish().transform((value) => value || null);
-const required = (label: string, max = 200) =>
+export const required = (label: string, max = 200) =>
   z.string({ required_error: `${label} is required` }).trim().min(1, `${label} is required`).max(max);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the date format YYYY-MM-DD")
   .refine((value) => {

@@ -13,8 +13,8 @@ export type StockAction =
 
 const TEXT = {
   STOCK_IN: { title: "Check in", verb: "Check in", done: "Stock checked in", person: "Received by" },
-  CHECK_OUT: { title: "Check out", verb: "Check out", done: "Stock checked out", person: "Issued by" },
   OFFICE_USE: { title: "Office use", verb: "Issue for office use", done: "Issued for office use", person: "Issued by" },
+  CHECK_OUT: { title: "Check out", verb: "Check out", done: "Stock checked out", person: "Issued by" },
   ISSUE: { title: "Issue stock", verb: "Issue", done: "Stock issued", person: "Issued by" },
   RETURN: { title: "Return stock", verb: "Return", done: "Return recorded", person: "Received by" },
   DAMAGED: { title: "Record damaged stock", verb: "Write off", done: "Damaged stock recorded", person: "Recorded by" },
@@ -28,7 +28,7 @@ export function MovementDialog({ action, onClose, onSaved }: {
 }) {
   const { userName } = useInventoryAccess();
   const request = "request" in action ? action.request : null;
-  const issueType = "issueType" in action ? action.issueType : null;
+  const [issueType, setIssueType] = useState("issueType" in action ? action.issueType : null);
   const direct = issueType !== null;
   const office = issueType === "OFFICE";
   const text = TEXT[office ? "OFFICE_USE" : direct ? "CHECK_OUT" : action.type];
@@ -98,11 +98,17 @@ export function MovementDialog({ action, onClose, onSaved }: {
         </DialogHeader>
         <form onSubmit={onSubmit} onKeyDown={ignoreEnter} className="space-y-4">
           <StockSummary available={subject.available} unit={subject.unit} change={change} />
+          {direct && (
+            <div className="popup-choice" role="group" aria-label="Where it will be used">
+              {(["OUTSIDE", "OFFICE"] as const).map((type) => (
+                <button key={type} type="button" aria-pressed={issueType === type} onClick={() => setIssueType(type)}>{issueLabel(type)}</button>
+              ))}
+            </div>
+          )}
           {action.type === "ADJUSTMENT" && (
-            <div className="flex gap-2" role="group" aria-label="Adjustment direction">
+            <div className="popup-choice" role="group" aria-label="Adjustment direction">
               {[["remove", "Remove from stock"], ["add", "Add to stock"]].map(([value, label]) => (
-                <Button key={value} type="button" size="sm" aria-pressed={direction === value}
-                  variant={direction === value ? "default" : "outline"} onClick={() => setDirection(value)}>{label}</Button>
+                <button key={value} type="button" aria-pressed={direction === value} onClick={() => setDirection(value)}>{label}</button>
               ))}
             </div>
           )}

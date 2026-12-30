@@ -4,6 +4,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppSidebar";
+import Holding from "@/pages/inventory/Holding";
+import { Categories as ItemCategories, Locations as ItemPlaces } from "@/pages/inventory/NamedLists";
+import StockCount from "@/pages/inventory/StockCount";
+import BulkStock from "@/pages/inventory/BulkStock";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ScanProvider } from "@/components/inventory/ScanProvider";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -209,7 +213,47 @@ const App = () => (
                 </AuthenticatedLayout>
               }
             />
-            
+            <Route
+              path="/inventory/holding"
+              element={
+                <AuthenticatedLayout>
+                  <Holding />
+                </AuthenticatedLayout>
+              }
+            />
+            <Route
+              path="/inventory/categories"
+              element={
+                <AuthenticatedLayout>
+                  <ItemCategories />
+                </AuthenticatedLayout>
+              }
+            />
+            <Route
+              path="/inventory/locations"
+              element={
+                <AuthenticatedLayout>
+                  <ItemPlaces />
+                </AuthenticatedLayout>
+              }
+            />
+            <Route
+              path="/inventory/count"
+              element={
+                <AuthenticatedLayout>
+                  <StockCount />
+                </AuthenticatedLayout>
+              }
+            />
+            <Route
+              path="/inventory/bulk/:mode"
+              element={
+                <AuthenticatedLayout>
+                  <BulkStock />
+                </AuthenticatedLayout>
+              }
+            />
+
             {/* Catch-all */}
             <Route path="*" element={<NotFound />} />
           </Routes>

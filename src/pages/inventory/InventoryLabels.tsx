@@ -1,14 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus, Printer, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
+import { Card, Empty } from "@/components/inventory/design";
 import { LabelSheet } from "@/components/inventory/LabelSheet";
-import { DataState, Field, PageHeader, Pager, Panel, quantity } from "@/components/inventory/shared";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DataState, Pager, quantity } from "@/components/inventory/shared";
 import { useInventoryAccess, useInventoryItem, useInventoryItems, useInventoryWrite } from "@/hooks/useInventory";
 import type { InventoryItem } from "@/lib/inventoryApi";
 import { barcodePath, barWidth, MOST_LABELS, perSheet, shareCopies, Sheet, SHEETS, sheetProblem, stockCopies, THINNEST_BAR } from "@/lib/labels";
@@ -140,119 +135,118 @@ export default function InventoryLabels() {
     { onSuccess: ({ rows: saved }) => setChosen((list) => list.map((c) => ({ ...c, item: saved.find((s) => s.id === c.item.id) ?? c.item }))) },
   );
 
-  return (
-    <div className="space-y-6 animate-fade-in">
-      <PageHeader icon={Printer} title="Print labels" description="Barcode stickers on A4 sheets">
-        <Button className="gap-2" disabled={!ready} onClick={() => window.print()}>
-          <Printer className="h-4 w-4" />{ready ? `Print ${count} ${count === 1 ? "label" : "labels"}` : "Print labels"}
-        </Button>
-      </PageHeader>
+  const number = (id: string, label: string, value: string, change: (value: string) => void) => (
+    <div key={id} className="field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} inputMode="decimal" value={value} onChange={(e) => change(e.target.value)} />
+    </div>
+  );
 
-      <div className="grid items-start gap-6 xl:grid-cols-2">
-        <div className="space-y-6">
-          <Panel title="1. Choose items">
-            <div className="flex gap-3 p-4">
-              <Input aria-label="Search items" placeholder="Search name or barcode..." value={typed} onChange={(e) => setTyped(e.target.value)} />
-              <Button variant="outline" disabled={!rows.length} onClick={() => add(rows)}>Add all shown</Button>
-            </div>
+  return (
+    <div>
+      <h1>Print labels</h1>
+      <p className="sub">Choose items, pick the sticker sheet, then print. The bars are Code 128 and can be scanned.</p>
+      <div className="filters">
+        <input type="search" aria-label="Search items" placeholder="Search name or barcode" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <button type="button" className="btn" disabled={!rows.length} onClick={() => add(rows)}>Add all shown</button>
+      </div>
+
+      <div className="split">
+        <div>
+          <Card title="1. Choose items">
             <DataState query={query} empty={!rows.length} emptyMessage="No items found.">
-              <ul className="max-h-80 divide-y divide-border overflow-y-auto border-t border-border text-sm">
+              <div className="picklist">
                 {rows.map((item) => (
-                  <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-2">
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{item.name}</p>
-                      <p className="truncate font-mono text-xs text-muted-foreground">{item.barcode ?? "No barcode yet"}</p>
-                    </div>
-                    <Button size="sm" variant="ghost" className="gap-1" aria-label={`Add ${item.name}`}
-                      disabled={chosen.some((c) => c.item.id === item.id)} onClick={() => add([item])}><Plus className="h-4 w-4" />Add</Button>
-                  </li>
+                  <div key={item.id} className="row">
+                    <div className="sgrow"><b>{item.name}</b><div className="muted">{item.barcode ?? "No barcode yet"}</div></div>
+                    <button type="button" className="btn" aria-label={`Add ${item.name}`}
+                      disabled={chosen.some((c) => c.item.id === item.id)} onClick={() => add([item])}>Add</button>
+                  </div>
                 ))}
-              </ul>
+              </div>
               <Pager page={page} pageSize={25} total={query.data?.total ?? 0} onPage={setPage} />
             </DataState>
-          </Panel>
+          </Card>
 
-          <Panel title="2. Labels to print">
-            {!chosen.length && <p className="p-6 text-sm text-muted-foreground">Add items from the list above.</p>}
-            {chosen.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm">
-                <span className="text-muted-foreground">Number of stickers for each item</span>
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" onClick={() => setAll(STOCK)}>Match stock</Button>
-                  <Button size="sm" variant="outline" onClick={() => setAll(FILL)}>Fill the page</Button>
-                  <Button size="sm" variant="outline" onClick={() => setAll("1")}>1 each</Button>
+          <Card title="3. Sticker sheet">
+            <div className="pad">
+              <select aria-label="Sticker sheet" value={preset < 0 ? "custom" : String(preset)} onChange={(e) => {
+                const value = e.target.value;
+                if (value !== "custom") { setSize({ ...asText(SHEETS[Number(value)]), right: sizes.right, down: sizes.down }); setStart("1"); }
+              }}>
+                {SHEETS.map((s, index) => <option key={index} value={String(index)}>{sheetName(s)}</option>)}
+                <option value="custom">My own size</option>
+              </select>
+              <div className="fields">
+                {SIZES.map(([key, label]) => number(`size-${key}`, label, sizes[key], (value) => setSize({ ...sizes, [key]: value })))}
+                {number("size-start", "Start at sticker number", start, setStart)}
+                <div className="field wide">
+                  <label><input type="checkbox" checked={location} onChange={(e) => setLocation(e.target.checked)} /> Show the storage location</label>
                 </div>
+              </div>
+              <p className="muted">Sizes are in millimetres. On a part-used sheet, count across, then down, to the first unused sticker.</p>
+              {problem && <p role="alert" className="error">{problem}</p>}
+              {badStart && <p role="alert" className="error">Start at a sticker from 1 to {perSheet(sheet)}.</p>}
+              {thin.length > 0 && <p role="alert" className="error">
+                The barcode of {thin[0].item.name}{thin.length > 1 && ` and ${thin.length - 1} more`} is long for this label and may not scan. Use a wider label.</p>}
+            </div>
+          </Card>
+        </div>
+
+        <div>
+          <Card title="2. Labels to print">
+            {!chosen.length && <Empty>Add items from the list.</Empty>}
+            {chosen.length > 0 && (
+              <div className="row">
+                <button type="button" className="btn" onClick={() => setAll(STOCK)}>Match stock</button>
+                <button type="button" className="btn" onClick={() => setAll(FILL)}>Fill the page</button>
+                <button type="button" className="btn" onClick={() => setAll("1")}>1 each</button>
               </div>
             )}
             {missing.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/50 px-4 py-3 text-sm">
-                <span>{missing.length === 1 ? "1 item has" : `${missing.length} items have`} no barcode, so no label is printed.
-                  {!can("items.manage") && " Ask an admin to create it."}</span>
-                {can("items.manage") && <Button size="sm" disabled={generate.isPending} onClick={createMissing}>
-                  {generate.isPending ? "Creating..." : missing.length === 1 ? "Generate barcode" : `Generate ${Math.min(missing.length, BATCH)} barcodes`}</Button>}
+              <div className="row low">
+                <div className="sgrow">{missing.length === 1 ? "1 item has" : `${missing.length} items have`} no barcode, so no label is printed.
+                  {!can("items.manage") && " Ask an admin to create it."}</div>
+                {can("items.manage") && <button type="button" className="btn" disabled={generate.isPending} onClick={createMissing}>
+                  {generate.isPending ? "Creating..." : missing.length === 1 ? "Generate barcode" : `Generate ${Math.min(missing.length, BATCH)} barcodes`}</button>}
               </div>
             )}
-            <ul className="divide-y divide-border text-sm">
-              {chosen.map((c, index) => (
-                <li key={c.item.id} className="flex items-center gap-3 px-4 py-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{c.item.name}</p>
-                    <p className="truncate font-mono text-xs text-muted-foreground">{c.item.barcode ?? "No barcode yet"}</p>
-                    <p className="text-xs text-muted-foreground">{quantity(c.item.available_quantity, c.item.unit)} available</p>
-                  </div>
-                  <Input className="w-20" inputMode="numeric" maxLength={4} aria-label={`Copies of ${c.item.name}`} aria-invalid={isBad(c)}
-                    value={c.copies === STOCK || c.copies === FILL ? String(copies[index]) : c.copies}
-                    onChange={(e) => setChosen((list) => list.map((other) => (other.item.id === c.item.id ? { ...other, copies: e.target.value } : other)))} />
-                  <Button size="iconSm" variant="ghost" aria-label={`Remove ${c.item.name}`}
-                    onClick={() => setChosen((list) => list.filter((other) => other.item.id !== c.item.id))}><Trash2 className="h-4 w-4" /></Button>
-                </li>
-              ))}
-            </ul>
-            {badCopies && <p role="alert" className="px-4 pb-4 text-sm text-destructive">Copies must be a whole number, 1 or more.</p>}
-            {tooMany && <p role="alert" className="px-4 pb-4 text-sm text-destructive">Print at most {MOST_LABELS} labels at a time.</p>}
-          </Panel>
-        </div>
-
-        <div className="space-y-6">
-          <Panel title="3. Label size">
-            <div className="space-y-4 p-4">
-              <Select value={preset < 0 ? "custom" : String(preset)} onValueChange={(value) => {
-                if (value !== "custom") { setSize({ ...asText(SHEETS[Number(value)]), right: sizes.right, down: sizes.down }); setStart("1"); }
-              }}>
-                <SelectTrigger aria-label="Sticker sheet"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {SHEETS.map((s, index) => <SelectItem key={index} value={String(index)}>{sheetName(s)}</SelectItem>)}
-                  <SelectItem value="custom">My own size</SelectItem>
-                </SelectContent>
-              </Select>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {SIZES.map(([key, label]) => <Field key={key} label={label} value={sizes[key]} onChange={(value) => setSize({ ...sizes, [key]: value })} />)}
-              </div>
-              <p className="text-xs text-muted-foreground">Sizes are in millimetres.</p>
-              <Field label="Start at sticker number" value={start} onChange={setStart} hint="On a part-used sheet, count across, then down, to the first unused sticker." />
-              <div className="flex items-center gap-2">
-                <Checkbox id="label-location" checked={location} onCheckedChange={(checked) => setLocation(checked === true)} />
-                <Label htmlFor="label-location">Show the storage location</Label>
-              </div>
-              {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
-              {badStart && <p role="alert" className="text-sm text-destructive">Start at a sticker from 1 to {perSheet(sheet)}.</p>}
-              {thin.length > 0 && <p role="alert" className="text-sm text-warning">
-                The barcode of {thin[0].item.name}{thin.length > 1 && ` and ${thin.length - 1} more`} is long for this label and may not scan. Use a wider label.</p>}
-            </div>
-          </Panel>
-
-          <Panel title={pages.length > 1 ? `Preview (page 1 of ${pages.length})` : "Preview"}>
-            {pages.length ? (
-              <div className="space-y-3 p-4">
-                <div className="mx-auto overflow-hidden border border-border" style={{ width: `${210 * PREVIEW}mm`, height: `${297 * PREVIEW}mm` }}>
-                  <div style={{ transform: `scale(${PREVIEW})`, transformOrigin: "0 0" }}><LabelSheet labels={pages[0]} sheet={sheet} location={location} outlines /></div>
+            {chosen.map((c, index) => (
+              <div key={c.item.id} className="row">
+                <div className="sgrow">
+                  <b>{c.item.name}</b>
+                  <div className="muted">{c.item.barcode ?? "No barcode yet"}</div>
+                  <div className="muted">{quantity(c.item.available_quantity, c.item.unit)} available</div>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  In the print window choose paper size A4 and scale 100% (not "Fit to page"). Test on plain paper first and hold it against the sticker sheet.
-                </p>
+                <input style={{ width: 90 }} inputMode="numeric" maxLength={4} aria-label={`Copies of ${c.item.name}`} aria-invalid={isBad(c)}
+                  value={c.copies === STOCK || c.copies === FILL ? String(copies[index]) : c.copies}
+                  onChange={(e) => setChosen((list) => list.map((other) => (other.item.id === c.item.id ? { ...other, copies: e.target.value } : other)))} />
+                <button type="button" className="btn" aria-label={`Remove ${c.item.name}`}
+                  onClick={() => setChosen((list) => list.filter((other) => other.item.id !== c.item.id))}>Remove</button>
               </div>
-            ) : <p className="p-6 text-sm text-muted-foreground">The first page appears here.</p>}
-          </Panel>
+            ))}
+            {badCopies && <div className="pad"><p role="alert" className="error">Copies must be a whole number, 1 or more.</p></div>}
+            {tooMany && <div className="pad"><p role="alert" className="error">Print at most {MOST_LABELS} labels at a time.</p></div>}
+          </Card>
+
+          <Card title={pages.length > 1 ? `Preview (page 1 of ${pages.length})` : "Preview"} extra={
+            <button type="button" className="btn main" disabled={!ready} onClick={() => window.print()}>
+              {ready ? `Print ${count} ${count === 1 ? "label" : "labels"}` : "Print labels"}
+            </button>
+          }>
+            <div className="pad">
+              {pages.length ? (
+                <>
+                  <div className="mx-auto overflow-hidden border border-border" style={{ width: `${210 * PREVIEW}mm`, height: `${297 * PREVIEW}mm` }}>
+                    <div style={{ transform: `scale(${PREVIEW})`, transformOrigin: "0 0" }}><LabelSheet labels={pages[0]} sheet={sheet} location={location} outlines /></div>
+                  </div>
+                  <p className="muted">
+                    In the print window choose paper size A4 and scale 100% (not "Fit to page"). Test on plain paper first and hold it against the sticker sheet.
+                  </p>
+                </>
+              ) : <p className="muted">The first page appears here.</p>}
+            </div>
+          </Card>
         </div>
       </div>
 

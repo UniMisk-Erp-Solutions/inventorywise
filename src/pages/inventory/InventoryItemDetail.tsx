@@ -1,25 +1,20 @@
 import { useState } from "react";
-import { ArrowLeft, Box } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
-import { GivePermanentlyDialog } from "@/components/inventory/GivePermanentlyDialog";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ActionCards } from "@/components/inventory/ActionCards";
 import { ItemFormDialog } from "@/components/inventory/ItemFormDialog";
-import { ItemImage } from "@/components/inventory/ItemImage";
-import { LocationDialog } from "@/components/inventory/LocationDialog";
+import { Card, Chip } from "@/components/inventory/design";
+import { LoanRows } from "@/components/inventory/LoanRows";
 import { MovementDialog, StockAction } from "@/components/inventory/MovementDialog";
 import { MovementTable } from "@/components/inventory/MovementTable";
-import { OutList } from "@/components/inventory/OutList";
-import { NewRequestDialog } from "@/components/inventory/RequestDialogs";
 import { RequestTable } from "@/components/inventory/RequestTable";
-import { DataState, joined, PageHeader, Pager, Panel, quantity, StockBadge } from "@/components/inventory/shared";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ConfirmDialog, DataState, joined, Pager, quantity } from "@/components/inventory/shared";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useInventoryAccess, useInventoryItem, useInventoryMovements, useInventoryWrite } from "@/hooks/useInventory";
+import { useInventoryAccess, useInventoryItem, useInventoryMovements, useInventoryWrite, useItemImage } from "@/hooks/useInventory";
 
 const ACTIONS = [
   { type: "DAMAGED", label: "Damaged", permission: "stock.writeoff" },
   { type: "LOST", label: "Lost", permission: "stock.writeoff" },
-  { type: "ADJUSTMENT", label: "Adjust", permission: "stock.adjust" },
+  { type: "ADJUSTMENT", label: "Fix a wrong count", permission: "stock.adjust" },
 ] as const;
 
 export default function InventoryItemDetail() {
@@ -27,87 +22,85 @@ export default function InventoryItemDetail() {
   const [page, setPage] = useState(1);
   const [action, setAction] = useState<StockAction | null>(null);
   const [editing, setEditing] = useState(false);
-  const [moving, setMoving] = useState(false);
-  const [giving, setGiving] = useState(false);
-  const [requesting, setRequesting] = useState(false);
   const { can } = useInventoryAccess();
   const query = useInventoryItem(id);
   const history = useInventoryMovements({ item_id: id, page, page_size: 25 }, can("movements.view"));
   const generate = useInventoryWrite("Barcode created");
+  const [archiving, setArchiving] = useState(false);
+  const status = useInventoryWrite("Item updated");
   const item = query.data;
+  const navigate = useNavigate();
+  const [deleting, setDeleting] = useState(false);
+  const remove = useInventoryWrite("Item deleted");
+  const photo = useItemImage(item ?? { id: "", image_id: null }).data;
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <Button asChild variant="ghost" size="sm" className="gap-2"><Link to="/inventory/items"><ArrowLeft className="h-4 w-4" />All items</Link></Button>
+    <div>
+      <p><Link to="/inventory/items">← All items</Link></p>
       <DataState query={query}>
         {item && (
           <>
-            <PageHeader icon={Box} title={item.name} description={item.description ?? "No description"}>
-              {item.status === "ACTIVE" && can("requests.create") && <Button onClick={() => setRequesting(true)}>Request</Button>}
-              {item.status === "ACTIVE" && can("stock.receive") && (
-                <Button variant="outline" onClick={() => setAction({ type: "STOCK_IN", item })}>Check In</Button>
-              )}
-              {item.status === "ACTIVE" && can("stock.issue") && can("requests.approve") && (
+            <h1>{item.name}</h1>
+            <p className="sub">{item.description ?? "No description"}</p>
+            {item.status === "ACTIVE" && <ActionCards key={item.id} item={item} nothingOut={!item.out_requests.length} />}
+            <div className="btns">
+              {ACTIONS.filter((a) => can(a.permission) && item.status === "ACTIVE").map((a) => (
+                <button key={a.type} type="button" className="btn" onClick={() => setAction({ type: a.type, item })}>{a.label}</button>
+              ))}
+              {item.barcode
+                ? <Link className="btn" to={`/inventory/labels?item=${item.id}`}>Print label</Link>
+                : item.status === "ACTIVE" && can("items.manage") && (
+                  <button type="button" className="btn" disabled={generate.isPending}
+                    onClick={() => generate.mutate({ path: "/items/barcodes", body: { item_ids: [item.id] } })}>Generate barcode</button>
+                )}
+              {can("items.manage") && (
                 <>
-                  <Button variant="outline" disabled={item.available_quantity === 0} onClick={() => setAction({ type: "ISSUE", item, issueType: "OUTSIDE" })}>Check out</Button>
-                  <Button variant="outline" disabled={item.available_quantity === 0} onClick={() => setAction({ type: "ISSUE", item, issueType: "OFFICE" })}>Office use</Button>
+                  <button type="button" className="btn" onClick={() => setEditing(true)}>Edit</button>
+                  <button type="button" className="btn danger" onClick={() => item.status === "ACTIVE" ? setArchiving(true) : status.mutate({ path: `/items/${item.id}/restore` })}>
+                    {item.status === "ACTIVE" ? "Archive" : "Restore"}
+                  </button>
+                  <button type="button" className="btn danger" onClick={() => setDeleting(true)}>Delete</button>
                 </>
               )}
-              {item.status === "ACTIVE" && can("stock.issue") && can("requests.approve") && (
-                <Button variant="outline" disabled={item.available_quantity === 0} onClick={() => setGiving(true)}>Give permanently</Button>
-              )}
-              {item.barcode
-                ? <Button asChild variant="outline"><Link to={`/inventory/labels?item=${item.id}`}>Print label</Link></Button>
-                : item.status === "ACTIVE" && can("items.manage") && (
-                  <Button variant="outline" disabled={generate.isPending}
-                    onClick={() => generate.mutate({ path: "/items/barcodes", body: { item_ids: [item.id] } })}>Generate barcode</Button>
-                )}
-              {can("items.manage") && <Button variant="outline" onClick={() => setEditing(true)}>Edit</Button>}
-              {item.status === "ACTIVE" && can("stock.move") && <Button variant="outline" onClick={() => setMoving(true)}>Change location</Button>}
-              {/* Return is only in the "Who has it now" list: stock can only come back from someone who has it. */}
-              {ACTIONS.filter((a) => can(a.permission) && item.status === "ACTIVE").map((a) => (
-                <Button key={a.type} variant="outline" onClick={() => setAction({ type: a.type, item })}>{a.label}</Button>
-              ))}
-            </PageHeader>
-
-            <div className="grid gap-6 lg:grid-cols-3">
-              <div className="rounded-xl border border-border bg-card p-6">
-                {item.image_id && <ItemImage item={item} className="mb-4 h-48 w-full" />}
-                <p className="text-sm text-muted-foreground">Available now</p>
-                <p className="mb-3 text-3xl font-bold">{quantity(item.available_quantity, item.unit)}</p>
-                <div className="flex gap-2"><StockBadge status={item.stock_status} />{item.status === "ARCHIVED" && <Badge variant="outline">Archived</Badge>}</div>
-              </div>
-              <dl className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-card p-6 text-sm sm:grid-cols-4 lg:col-span-2">
-                {([
-                  ["Opening", quantity(item.opening_quantity)], ["Received", quantity(item.totals.received)],
-                  ["Issued", quantity(item.totals.issued)], ["Returned", quantity(item.totals.returned)],
-                  ["In office use", quantity(item.office_quantity)], ["Outside office", quantity(item.outside_quantity)],
-                  ["Damaged", quantity(item.totals.damaged)], ["Lost", quantity(item.totals.lost)],
-                  ["Adjusted", quantity(item.totals.adjusted)], ["Minimum level", quantity(item.min_stock_level)],
-                  ["Barcode", item.barcode ?? "—"], ["Category", item.category ?? "—"], ["Storage location", item.storage_location ?? "—"],
-                  ["Project", item.project ?? "—"], ["Added by", item.created_by_name ?? "—"],
-                ]).map(([label, value]) => (
-                  <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-medium">{value}</dd></div>
-                ))}
-              </dl>
             </div>
 
-            {item.notes && <p className="whitespace-pre-line text-sm text-muted-foreground">Notes: {item.notes}</p>}
-            {item.import_source && (
-              <p className="text-sm text-muted-foreground">
+            <section className="card">
+              <div className="pad flex flex-wrap gap-7">
+                <div>
+                  {item.image_id && photo && <><img className="photo" src={photo} alt={`Photo of ${item.name}`} /><br /></>}
+                  <span className="muted">Available now</span>
+                  <div className="big">{quantity(item.available_quantity)}</div>
+                  {item.unit} <Chip item={item} />
+                </div>
+                <dl>
+                  {([
+                    ["Opening", quantity(item.opening_quantity)], ["Received", quantity(item.totals.received)],
+                    ["Issued", quantity(item.totals.issued)],
+                    ["Given permanently", quantity((item.permanent_requests ?? []).reduce((sum, r) => sum + r.issued_quantity, 0))],
+                    ["Returned", quantity(item.totals.returned)],
+                    ["In office use", quantity(item.office_quantity)], ["Outside office", quantity(item.outside_quantity)],
+                    ["Damaged", quantity(item.totals.damaged)], ["Lost", quantity(item.totals.lost)],
+                    ["Count fixes", quantity(item.totals.adjusted)], ["Warn me at", quantity(item.min_stock_level)],
+                    ["Barcode", item.barcode ?? "—"], ["Category", item.category ?? "—"], ["Kept in", item.storage_location ?? "—"],
+                    ["Project", item.project ?? "—"], ["SKU", item.import_source?.sku || "—"],
+                    ["Cost price", item.import_source?.cost || "—"], ["Selling price", item.import_source?.price || "—"],
+                    ["Added by", item.created_by_name ?? "—"],
+                  ]).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+                </dl>
+              </div>
+              {item.notes && <div className="pad muted whitespace-pre-line">Notes: {item.notes}</div>}
+            </section>
+            {item.import_source?.file && (
+              <p className="muted">
                 Imported from {item.import_source.file}, row {item.import_source.row}.
                 {item.import_source.person_requesting && ` Person: ${item.import_source.person_requesting}.`}
                 {item.import_source.date && ` Date: ${item.import_source.date}.`}
               </p>
             )}
 
-            {item.out_requests.length > 0 && (
-              <Panel title="Who has it now">
-                <div className="px-6"><OutList rows={item.out_requests} action="Return" onReturn={can("stock.return") ? (request) => setAction({ type: "RETURN", request }) : undefined} /></div>
-              </Panel>
-            )}
+            {item.out_requests.length > 0 && <Card title="Who has it now"><LoanRows rows={item.out_requests} /></Card>}
             {item.permanent_requests?.length > 0 && (
-              <Panel title="Given permanently">
+              <Card title="Given permanently">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -127,18 +120,18 @@ export default function InventoryItemDetail() {
                     ))}
                   </TableBody>
                 </Table>
-              </Panel>
+              </Card>
             )}
             {can("movements.view") && (
-              <Panel title="Movement history">
+              <Card title="Movement history">
                 <DataState query={history} empty={!history.data?.rows.length} emptyMessage="No movements yet. Stock is at its opening quantity.">
                   <MovementTable rows={history.data?.rows ?? []} showItem={false} />
                   <Pager page={page} pageSize={25} total={history.data?.total ?? 0} onPage={setPage} />
                 </DataState>
-              </Panel>
+              </Card>
             )}
             {can("movements.view") && (
-              <Panel title="Location history">
+              <Card title="Location history">
                 <DataState query={query} empty={!item.location_changes.length} emptyMessage="The location has not changed.">
                   <Table>
                     <TableHeader>
@@ -163,13 +156,13 @@ export default function InventoryItemDetail() {
                     </TableBody>
                   </Table>
                 </DataState>
-              </Panel>
+              </Card>
             )}
-            <Panel title={can("requests.view_all") ? "Related requests" : "Your requests"}>
+            <Card title={can("requests.view_all") ? "Related requests" : "Your requests"}>
               <DataState query={query} empty={!item.requests.length} emptyMessage="No requests for this item."><RequestTable rows={item.requests} /></DataState>
-            </Panel>
+            </Card>
             {can("movements.view") && (
-              <Panel title="Usage by person and project">
+              <Card title="Usage by person and project">
                 <DataState query={query} empty={!item.usage.length} emptyMessage="This item has not been issued yet.">
                   <Table>
                     <TableHeader>
@@ -191,13 +184,20 @@ export default function InventoryItemDetail() {
                     </TableBody>
                   </Table>
                 </DataState>
-              </Panel>
+              </Card>
             )}
+            <ConfirmDialog open={deleting} title={`Delete ${item.name}?`} action="Yes, delete" pending={remove.isPending}
+              description="Only an item without history can be deleted, and this cannot be undone."
+              onCancel={() => setDeleting(false)}
+              onConfirm={() => remove.mutate({ path: `/items/${item.id}/delete` }, {
+                onSuccess: () => navigate("/inventory/items"), onSettled: () => setDeleting(false),
+              })} />
+            <ConfirmDialog open={archiving} title={`Archive ${item.name}?`} action="Yes, archive" pending={status.isPending}
+              description="It disappears from lists and can no longer be issued. Its history is kept and it can be restored."
+              onCancel={() => setArchiving(false)}
+              onConfirm={() => status.mutate({ path: `/items/${item.id}/archive` }, { onSettled: () => setArchiving(false) })} />
             {action && <MovementDialog action={action} onClose={() => setAction(null)} />}
-            {giving && <GivePermanentlyDialog item={item} onClose={() => setGiving(false)} />}
             {editing && <ItemFormDialog item={item} onClose={() => setEditing(false)} />}
-            {moving && <LocationDialog item={item} onClose={() => setMoving(false)} />}
-            {requesting && <NewRequestDialog item={item} onClose={() => setRequesting(false)} />}
           </>
         )}
       </DataState>

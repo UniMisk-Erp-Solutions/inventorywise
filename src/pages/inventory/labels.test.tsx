@@ -144,7 +144,7 @@ describe("page", () => {
     show("/inventory/labels?item=i1");
     await button("Print 10 labels");
     await retype("Labels across", "2");
-    expect(screen.getByLabelText("Sticker sheet")).toHaveTextContent("My own size");
+    expect(screen.getByLabelText("Sticker sheet")).toHaveValue("custom");
     await waitFor(() => expect(JSON.parse(localStorage.getItem("stock-register-label-sheet")!).columns).toBe("2"));
     await retype("Label width", "150");
     expect(await screen.findByText(/do not fit/)).toBeInTheDocument();

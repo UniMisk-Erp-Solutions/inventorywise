@@ -1,0 +1,17 @@
+/* Every popup form, as in the agreed design. */
+.popup{background:#fff;border:0;border-radius:16px;width:min(620px,calc(100% - 32px));max-width:none;max-height:92vh;overflow-y:auto;padding:22px;color:var(--ink);font-size:15px}
+.popup h2{font-size:20px;font-weight:700}
+.popup label{font-weight:600;font-size:14px}
+.popup input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]),.popup select,.popup button[role=combobox]{min-height:42px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:15px}
+.popup textarea{min-height:64px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:15px}
+/* buttons, apart from list entries and the close cross */
+.popup form button[type=submit],.popup form button[type=button]:not([role]),.popup .popup-foot button{min-height:40px;border-radius:10px;font-weight:600;padding-inline:14px}
+.popup .popup-foot{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.popup .popup-foot button{margin:0}
+.popup-sentence{font-size:17px;color:var(--ink);background:var(--bg);border-radius:10px;padding:16px}
+.popup-preview{display:flex;justify-content:space-around;text-align:center;background:var(--bg);border-radius:10px;padding:10px}
+.popup-preview dt{color:var(--soft);font-size:13px}
+.popup-preview dd{margin:0;font-size:22px;font-weight:700}
+.popup-choice{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.popup form .popup-choice button{min-height:50px;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-weight:600}
+.popup form .popup-choice button[aria-pressed=true]{border-color:var(--brand);background:var(--brand-soft)}

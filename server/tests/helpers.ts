@@ -5,6 +5,7 @@ import { createApp } from "../src/app.ts";
 import type { Identity } from "../src/auth.ts";
 import { createPool } from "../src/db.ts";
 import { migrate } from "../src/migrate.ts";
+import type { PhotoStore } from "../src/photos.ts";
 
 export async function testDatabase() {
   const url = inject("postgresUrl");
@@ -32,12 +33,12 @@ export const people: Record<string, Identity> = {
 };
 
 /** Runs the real API over HTTP. Only the login lookup is replaced: the token is the person's key. */
-export async function testApi() {
+export async function testApi(photos?: PhotoStore) {
   const db = await testDatabase();
   const app = createApp(db, async (token, orgId) => {
     const found = people[token];
     return found && found.orgId === orgId ? found : null;
-  });
+  }, photos);
   const server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/inventory`;

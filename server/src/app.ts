@@ -4,10 +4,12 @@ import type { Authenticate, Identity } from "./auth.ts";
 import type { Pool } from "./db.ts";
 import { AppError, badRequest, forbidden } from "./errors.ts";
 import { permissionsFor, type Permission } from "./permissions.ts";
+import type { PhotoStore } from "./photos.ts";
+import * as register from "./register.ts";
 import * as service from "./service.ts";
 import * as v from "./validation.ts";
 
-export function createApp(db: Pool, authenticate: Authenticate) {
+export function createApp(db: Pool, authenticate: Authenticate, photos?: PhotoStore) {
   const app = express();
   app.disable("x-powered-by");
   // Items may carry a photo of up to 2 MB, which base64 makes a third larger.
@@ -63,14 +65,14 @@ export function createApp(db: Pool, authenticate: Authenticate) {
   api.get("/items/:id/image", async (req, res) => {
     const who = res.locals.identity as Identity;
     if (!permissionsFor(who.role).includes("items.view")) throw forbidden();
-    const image = await service.itemImage(db, who, id(req));
+    const image = await service.itemImage(db, who, id(req), photos);
     res.set("X-Content-Type-Options", "nosniff").type(image.contentType).send(image.data);
   });
-  route("post", "/items", "items.manage", (who, req) => service.createItem(db, who, v.createItem.parse(body(req))), 201);
+  route("post", "/items", "items.manage", (who, req) => service.createItem(db, who, v.createItem.parse(body(req)), photos), 201);
   route("post", "/items/import", "items.manage", (who, req) => service.importProducts(db, who, v.importProducts.parse(body(req))));
   route("post", "/items/barcodes", "items.manage", (who, req) =>
     service.generateBarcodes(db, who, v.generateBarcodes.parse(body(req)).item_ids));
-  route("patch", "/items/:id", "items.manage", (who, req) => service.updateItem(db, who, id(req), v.updateItem.parse(body(req))));
+  route("patch", "/items/:id", "items.manage", (who, req) => service.updateItem(db, who, id(req), v.updateItem.parse(body(req)), photos));
   route("post", "/items/:id/archive", "items.manage", (who, req) => service.setItemStatus(db, who, id(req), "ARCHIVED"));
   route("post", "/items/:id/restore", "items.manage", (who, req) => service.setItemStatus(db, who, id(req), "ACTIVE"));
 
@@ -97,6 +99,22 @@ export function createApp(db: Pool, authenticate: Authenticate) {
   route("post", "/requests/:id/return", "stock.return", (who, req) =>
     service.returnRequest(db, who, id(req), v.requestMovement.parse(body(req))));
   route("post", "/requests/:id/close", "stock.issue", (who, req) => service.closeRequest(db, who, id(req)));
+
+  for (const [kind, input] of [["categories", register.categoryInput], ["places", register.placeInput]] as const) {
+    route("get", `/${kind}`, "items.view", (who) => register.list(db, who, kind));
+    route("post", `/${kind}`, "items.manage", (who, req) => register.save(db, who, kind, input.parse(body(req))));
+    route("post", `/${kind}/delete`, "items.manage", (who, req) => register.remove(db, who, kind, register.nameInput.parse(body(req)).name));
+  }
+  route("post", "/items/:id/delete", "items.manage", (who, req) => register.deleteItem(db, who, id(req)));
+  route("get", "/location-changes", "movements.view", (who) => register.locationChanges(db, who));
+  route("get", "/counts", "stock.adjust", (who) => register.counts(db, who));
+  route("post", "/counts", "stock.adjust", (who, req) => register.saveCount(db, who, register.countInput.parse(body(req))), 201);
+  // Each mode has its own permission, checked before anything is written.
+  route("post", "/bulk", "items.view", (who, req) => {
+    const input = register.bulkInput.parse(body(req));
+    if (!permissionsFor(who.role).includes(input.mode === "in" ? "stock.receive" : "stock.issue")) throw forbidden();
+    return register.saveBulk(db, who, input);
+  }, 201);
 
   api.get("/reports/:name", async (req, res) => {
     const who = res.locals.identity as Identity;

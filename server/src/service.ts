@@ -1,4 +1,5 @@
 import type { Identity } from "./auth.ts";
+import { photoKey, type PhotoStore } from "./photos.ts";
 import { transaction, type Client, type Pool, type Queryable } from "./db.ts";
 import { badRequest, conflict, forbidden, notFound } from "./errors.ts";
 import { permissionsFor, type Permission } from "./permissions.ts";
@@ -70,7 +71,7 @@ async function page(db: Queryable, select: string, from: string, filter: Filter,
   return { rows: rows.rows, total: count.rows[0].total as number, page: number, page_size };
 }
 
-const audit = (db: Queryable, who: Identity, action: string, entity: string, id: string, meta: unknown = {}) =>
+export const audit = (db: Queryable, who: Identity, action: string, entity: string, id: string | null, meta: unknown = {}) =>
   db.query(
     `INSERT INTO inventory_audit_logs (org_id, user_id, user_name, action, entity, entity_id, meta)
      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
@@ -200,7 +201,7 @@ export async function findByBarcode(db: Pool, who: Identity, barcode: string) {
   };
 }
 
-export function createItem(db: Pool, who: Identity, input: CreateItem) {
+export function createItem(db: Pool, who: Identity, input: CreateItem, photos?: PhotoStore) {
   return transaction(db, async (tx) => {
     const { rows } = await tx.query(
       `INSERT INTO inventory_items (org_id, name, category, description, unit, opening_quantity,
@@ -209,7 +210,7 @@ export function createItem(db: Pool, who: Identity, input: CreateItem) {
       [who.orgId, input.name, input.category, input.description, input.unit, input.opening_quantity,
         input.min_stock_level, input.storage_location, input.project, who.userId, who.userName,
         input.barcode ?? null, input.notes]);
-    if (input.image) await saveImage(tx, who, rows[0].id, input.image);
+    if (input.image) await saveImage(tx, who, rows[0].id, input.image, photos);
     await audit(tx, who, "create", "inventory_item", rows[0].id, withoutImage(input));
     return getItem(tx, who, rows[0].id);
   });
@@ -259,29 +260,35 @@ export function importProducts(db: Pool, who: Identity, { products }: ImportProd
 }
 
 /** Call with the item locked or new. Null removes the photo. */
-async function saveImage(tx: Client, who: Identity, itemId: string, image: ItemImage | null) {
+async function saveImage(tx: Client, who: Identity, itemId: string, image: ItemImage | null, photos?: PhotoStore) {
   await tx.query("DELETE FROM inventory_item_images WHERE org_id = $1 AND item_id = $2", [who.orgId, itemId]);
   if (!image) return;
-  await tx.query("INSERT INTO inventory_item_images (org_id, item_id, content_type, data) VALUES ($1, $2, $3, $4)",
-    [who.orgId, itemId, image.contentType, image.data]);
+  // Stored first: if that fails, nothing is saved. A replaced photo stays in storage.
+  const key = photos ? photoKey(who.orgId, image.data, image.contentType) : null;
+  if (photos && key) await photos.put(key, image.data);
+  await tx.query("INSERT INTO inventory_item_images (org_id, item_id, content_type, data, object_key) VALUES ($1, $2, $3, $4, $5)",
+    [who.orgId, itemId, image.contentType, key ? null : image.data, key]);
 }
 
 /** The audit log notes that a photo changed, not the photo itself. */
 const withoutImage = ({ image, ...rest }: CreateItem | UpdateItem) =>
   (image === undefined ? rest : { ...rest, image: image ? "changed" : "removed" });
 
-export async function itemImage(db: Pool, who: Identity, id: string): Promise<ItemImage> {
+export async function itemImage(db: Pool, who: Identity, id: string, photos?: PhotoStore): Promise<ItemImage> {
   const { rows } = await db.query(
-    `SELECT content_type AS "contentType", data FROM inventory_item_images WHERE org_id = $1 AND item_id = $2`, [who.orgId, id]);
+    `SELECT content_type AS "contentType", data, object_key AS key FROM inventory_item_images WHERE org_id = $1 AND item_id = $2`, [who.orgId, id]);
   if (!rows[0]) throw notFound("Image");
-  return rows[0];
+  const { contentType, data, key } = rows[0];
+  if (!key) return { contentType, data };
+  if (!photos) throw notFound("Image");
+  return { contentType, data: await photos.get(key) };
 }
 
 const EDITABLE = [
   "name", "category", "description", "unit", "min_stock_level", "project", "barcode", "notes",
 ] as const;
 
-export function updateItem(db: Pool, who: Identity, id: string, input: UpdateItem) {
+export function updateItem(db: Pool, who: Identity, id: string, input: UpdateItem, photos?: PhotoStore) {
   const fields = EDITABLE.filter((field) => input[field] !== undefined);
   if (!fields.length && input.image === undefined) throw badRequest("Nothing to update");
   return transaction(db, async (tx) => {
@@ -291,7 +298,7 @@ export function updateItem(db: Pool, who: Identity, id: string, input: UpdateIte
         "SELECT 1 FROM inventory_movements WHERE org_id = $1 AND item_id = $2 LIMIT 1", [who.orgId, id]);
       if (used.rowCount) throw conflict("unit_in_use", "The unit cannot change once stock has moved");
     }
-    if (input.image !== undefined) await saveImage(tx, who, id, input.image);
+    if (input.image !== undefined) await saveImage(tx, who, id, input.image, photos);
     if (fields.length) await tx.query(
       `UPDATE inventory_items SET ${fields.map((f, i) => `${f} = $${i + 3}`).join(", ")}
        WHERE org_id = $1 AND id = $2`,
@@ -385,7 +392,7 @@ async function refuseRepeat(tx: Client, who: Identity,
 }
 
 /** Lock order is always request, then item, so concurrent operations cannot deadlock. */
-async function lockItem(tx: Client, who: Identity, id: string) {
+export async function lockItem(tx: Client, who: Identity, id: string) {
   const { rows } = await tx.query(
     "SELECT * FROM inventory_items WHERE org_id = $1 AND id = $2 FOR UPDATE", [who.orgId, id]);
   if (!rows[0]) throw notFound("Item");
@@ -399,7 +406,7 @@ interface NewMovement {
   movement_date?: string | null; reason?: string | null; notes?: string | null; operation_id?: string;
 }
 
-async function insertMovement(tx: Client, who: Identity, movement: NewMovement) {
+export async function insertMovement(tx: Client, who: Identity, movement: NewMovement) {
   const item = await lockItem(tx, who, movement.item_id);
   await refuseRepeat(tx, who, "inventory_movements", movement.operation_id);
   // Items on loan can still come back after an item is archived.
@@ -556,7 +563,12 @@ export function issueRequest(db: Pool, who: Identity, id: string, input: Request
  */
 export function issueItem(db: Pool, who: Identity, id: string, input: IssueItem) {
   if (!can(who, "requests.approve")) throw forbidden();
-  return transaction(db, async (tx) => {
+  return transaction(db, (tx) => issueInTx(tx, who, id, input));
+}
+
+/** One issue inside a transaction: the request, its approval and the movement. */
+export async function issueInTx(tx: Client, who: Identity, id: string, input: IssueItem) {
+    if (!can(who, "requests.approve")) throw forbidden();
     await lockItem(tx, who, id);
     const { rows } = await tx.query(
       `INSERT INTO inventory_requests (org_id, item_id, requested_by, requested_by_name, person_requesting,
@@ -570,7 +582,6 @@ export function issueItem(db: Pool, who: Identity, id: string, input: IssueItem)
     await audit(tx, who, "approve_and_issue", "inventory_request", rows[0].id,
       { quantity: input.quantity, issue_type: input.issue_type });
     return { request: await getRequest(tx, who, rows[0].id), movement };
-  });
 }
 
 /** Each person gets a request that is already closed, so nothing is waited for and nothing can be returned on it. */

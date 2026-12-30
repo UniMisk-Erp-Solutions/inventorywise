@@ -91,7 +91,7 @@ it("marks low and out of stock items", async () => {
     item({ id: "b", name: "Panel", stock_status: "OUT_OF_STOCK", available_quantity: 0 }),
   ]) });
   show("/inventory/items");
-  const row = async (name: string) => within((await screen.findByText(name)).closest("tr")!);
+  const row = async (name: string) => within((await screen.findByText(name)).closest<HTMLElement>(".row")!);
   expect((await row("Cable")).getByText("Low stock")).toBeInTheDocument();
   expect((await row("Cable")).getByText("2 metre")).toBeInTheDocument();
   expect((await row("Panel")).getByText("Out of stock")).toBeInTheDocument();
@@ -116,7 +116,7 @@ it("blocks issuing more than is available, and asks before issuing", async () =>
   serve({ "/requests": page([request()]) });
   api.write.mockResolvedValue({});
   show("/inventory/requests");
-  await userEvent.click(await screen.findByRole("button", { name: "Issue" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Give" }));
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("3 metre")).toBeInTheDocument();
   expect(within(dialog).getByText("Not enough stock")).toBeInTheDocument();
@@ -182,7 +182,7 @@ it("offers Return only for stock someone has", async () => {
   serve({ "/items/i1": detail([]) });
   show("/inventory/items/i1");
   expect(await screen.findByRole("button", { name: "Damaged" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Return" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Return" })).toBeDisabled();
 });
 
 it("checks in new stock from the item page", async () => {
@@ -192,7 +192,7 @@ it("checks in new stock from the item page", async () => {
   } });
   api.write.mockResolvedValue({});
   show("/inventory/items/i1");
-  await userEvent.click(await screen.findByRole("button", { name: "Check In" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Check in" }));
   const dialog = within(await screen.findByRole("dialog"));
   await userEvent.type(dialog.getByLabelText(/Quantity/), "4");
   await userEvent.click(dialog.getByRole("button", { name: /stock|check in/i }));

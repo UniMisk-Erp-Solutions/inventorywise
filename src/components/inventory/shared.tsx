@@ -90,29 +90,27 @@ export const ignoreEnter = (e: KeyboardEvent<HTMLFormElement>) => {
   if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault();
 };
 
-export function PageHeader({ icon: Icon, title, description, children }: {
-  icon: LucideIcon; title: string; description: string; children?: ReactNode;
+export function PageHeader({ title, description, children }: {
+  icon?: LucideIcon; title: string; description: string; children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Icon className="h-5 w-5" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-          <p className="text-muted-foreground">{description}</p>
-        </div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-bold">{title}</h1>
+        <p className="text-muted-foreground">{description}</p>
       </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
   );
 }
 
-export function Panel({ title, children }: { title: string; children: ReactNode }) {
+export function Panel({ title, extra, children }: { title: string; extra?: ReactNode; children: ReactNode }) {
   return (
     <section className="rounded-xl border border-border bg-card">
-      <h2 className="border-b border-border px-6 py-4 font-semibold">{title}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-[18px] py-3">
+        <h2 className="text-base font-bold">{title}</h2>
+        {extra}
+      </div>
       {children}
     </section>
   );
@@ -207,14 +205,14 @@ export function Field({ label, value, onChange, required, multiline, hint, ...in
 export function StockSummary({ available, unit, change }: { available: number; unit: string; change?: number }) {
   const after = change === undefined ? undefined : Math.round((available + change) * 1000) / 1000;
   return (
-    <dl className="grid grid-cols-2 gap-4 rounded-lg bg-muted/50 p-4 text-sm">
+    <dl className="popup-preview">
       <div>
-        <dt className="text-muted-foreground">Available now</dt>
-        <dd className="text-lg font-semibold">{quantity(available, unit)}</dd>
+        <dt>In stock now</dt>
+        <dd>{quantity(available, unit)}</dd>
       </div>
       <div>
-        <dt className="text-muted-foreground">After this change</dt>
-        <dd className={`text-lg font-semibold ${after !== undefined && after < 0 ? "text-destructive" : ""}`}>
+        <dt>After saving</dt>
+        <dd className={after !== undefined && after < 0 ? "text-destructive" : ""}>
           {after === undefined ? "—" : after < 0 ? "Not enough stock" : quantity(after, unit)}
         </dd>
       </div>
@@ -231,7 +229,7 @@ export function ConfirmDialog({ open, title, description, action, pending, onCon
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          <AlertDialogDescription className="popup-sentence">{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Go back</AlertDialogCancel>
