@@ -86,15 +86,15 @@ export function remove(db: Pool, who: Identity, kind: Kind, name: string) {
   });
 }
 
-/** Only an item nothing has ever happened to can be deleted; otherwise it is archived. */
+/** Removes the item for good, with its history, requests and photo record. Only the audit log remembers it. */
 export function deleteItem(db: Pool, who: Identity, id: string) {
   return transaction(db, async (tx) => {
     const item = await lockItem(tx, who, id);
-    const used = await tx.query(
-      `SELECT 1 FROM inventory_movements WHERE org_id = $1 AND item_id = $2
-       UNION ALL SELECT 1 FROM inventory_location_changes WHERE org_id = $1 AND item_id = $2
-       UNION ALL SELECT 1 FROM inventory_requests WHERE org_id = $1 AND item_id = $2 LIMIT 1`, [who.orgId, id]);
-    if (used.rowCount) throw conflict("has_history", "This item has history, so archive it instead");
+    await tx.query("SELECT set_config('inventory.deleting_item', $1, true)", [id]);
+    // Movements point to requests, so they go first.
+    for (const table of ["inventory_movements", "inventory_location_changes", "inventory_requests"]) {
+      await tx.query(`DELETE FROM ${table} WHERE org_id = $1 AND item_id = $2`, [who.orgId, id]);
+    }
     await tx.query("DELETE FROM inventory_items WHERE org_id = $1 AND id = $2", [who.orgId, id]);
     await audit(tx, who, "delete", "inventory_item", id, { name: item.name });
     return { id };

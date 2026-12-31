@@ -118,7 +118,7 @@ export default function InventoryItems() {
         title={asking === "delete" ? `Delete ${picked.size} selected?` : `${filters.status ? "Restore" : "Archive"} ${picked.size} selected?`}
         action={asking === "delete" ? "Yes, delete the next one" : "Yes, do the next one"}
         description={asking === "delete"
-          ? "Only items without history can be deleted, and it cannot be undone. Press once for each item."
+          ? "Each item, its photo, its whole history and any record of who has it are removed for good. This cannot be undone. Press once for each item."
           : "Their history is kept. Press once for each item."}
         onCancel={() => setAsking(null)} onConfirm={() => asking && forPicked(asking)} />
     </div>

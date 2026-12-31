@@ -189,7 +189,7 @@ export default function InventoryItemDetail() {
               </Card>
             )}
             <ConfirmDialog open={deleting} title={`Delete ${item.name}?`} action="Yes, delete" pending={remove.isPending}
-              description="Only an item without history can be deleted, and this cannot be undone."
+              description="The item, its photo, its whole history and any record of who has it are removed for good. This cannot be undone. To keep the records, use Archive instead."
               onCancel={() => setDeleting(false)}
               onConfirm={() => remove.mutate({ path: `/items/${item.id}/delete` }, {
                 onSuccess: () => navigate("/inventory/items"), onSettled: () => setDeleting(false),

@@ -15,13 +15,18 @@ it("saves a place, renames it with its items, and keeps one in use", async () =>
   expect((await api.post("staff", "/categories", { name: "Tools" })).status).toBe(403);
 });
 
-it("deletes only an item without history", async () => {
+it("deletes an item for good, with its history", async () => {
   const fresh = await api.item(1);
   const used = await api.item(5);
   await api.post("admin", "/movements", { movement_type: "STOCK_IN", item_id: used.id, quantity: 1 });
   expect((await api.post("admin", `/items/${fresh.id}/delete`)).status).toBe(200);
-  expect((await api.post("admin", `/items/${used.id}/delete`)).status).toBe(409);
+  await api.post("admin", "/items/location", { item_ids: [used.id], to_location: "Bin", reason: "x", person_responsible: "A" });
+  await api.post("admin", `/items/${used.id}/issue`, { quantity: 1, person_requesting: "Asha", reason: "Expo" });
   expect((await api.post("otherAdmin", `/items/${used.id}/delete`)).status).toBe(404);
+  expect((await api.post("manager", `/items/${used.id}/delete`)).status).toBe(403);
+  expect((await api.post("admin", `/items/${used.id}/delete`)).status).toBe(200);
+  expect((await api.get("admin", `/items/${used.id}`)).status).toBe(404);
+  expect((await api.get("admin", `/movements?item_id=${used.id}`)).data.total).toBe(0);
 });
 
 it("fixes stock from a count and records it", async () => {
