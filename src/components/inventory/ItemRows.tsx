@@ -5,6 +5,7 @@ import { useInventoryAccess, useInventoryWrite } from "@/hooks/useInventory";
 import type { InventoryItem } from "@/lib/inventoryApi";
 import { ActionDialogs, ItemAction, useAllowedActions } from "./ActionCards";
 import { ItemFormDialog } from "./ItemFormDialog";
+import { QuickAdd } from "./QuickAdd";
 import { Chip, Thumb } from "./design";
 import { ConfirmDialog, outSummary, quantity } from "./shared";
 
@@ -38,6 +39,7 @@ export function ItemRows({ items, picked, onPick }: {
             </div>
             <Chip item={item} />
             <div className="qty">{quantity(item.available_quantity, item.unit)}</div>
+            {active && allowed.checkin && <QuickAdd item={item} />}
             {active && allowed.checkin && <button type="button" className="btn" onClick={() => setAction({ kind: "checkin", item })}>Check in</button>}
             {active && allowed.checkout && (
               <button type="button" className="btn" disabled={item.available_quantity <= 0} onClick={() => setAction({ kind: "checkout", item })}>Check out</button>

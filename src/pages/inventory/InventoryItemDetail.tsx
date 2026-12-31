@@ -4,6 +4,7 @@ import { ActionCards } from "@/components/inventory/ActionCards";
 import { ItemFormDialog } from "@/components/inventory/ItemFormDialog";
 import { Card, Chip } from "@/components/inventory/design";
 import { LoanRows } from "@/components/inventory/LoanRows";
+import { QuickAdd } from "@/components/inventory/QuickAdd";
 import { MovementDialog, StockAction } from "@/components/inventory/MovementDialog";
 import { MovementTable } from "@/components/inventory/MovementTable";
 import { RequestTable } from "@/components/inventory/RequestTable";
@@ -71,6 +72,7 @@ export default function InventoryItemDetail() {
                   <span className="muted">Available now</span>
                   <div className="big">{quantity(item.available_quantity)}</div>
                   {item.unit} <Chip item={item} />
+                  {item.status === "ACTIVE" && can("stock.receive") && <div className="mt-2"><QuickAdd key={item.id} item={item} /></div>}
                 </div>
                 <dl>
                   {([

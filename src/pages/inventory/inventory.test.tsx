@@ -117,6 +117,20 @@ it("sets one location for the ticked items", async () => {
     { item_ids: ["i1", "i2"], to_location: "Rack 2", reason: "Tidying", person_responsible: "Admin" }));
 });
 
+it("adds stock with the + button, only after Add", async () => {
+  serve({ "/items": page([item()]) });
+  api.write.mockResolvedValue({});
+  show("/inventory/items");
+  const plus = await screen.findByRole("button", { name: "Add one Sunmica strip" });
+  await userEvent.click(plus);
+  await userEvent.click(plus);
+  await userEvent.click(plus);
+  expect(api.write).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Add" }));
+  await waitFor(() => expect(api.write).toHaveBeenCalledWith("org", "POST", "/movements",
+    expect.objectContaining({ movement_type: "STOCK_IN", item_id: "i1", quantity: 3 })));
+});
+
 it("opens the stock filter from a dashboard link", async () => {
   serve({ "/items": page([]) });
   show("/inventory/items?stock=LOW_STOCK");
