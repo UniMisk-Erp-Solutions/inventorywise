@@ -74,6 +74,11 @@ it("deletes only a category no item uses", async () => {
   expect(api.write).toHaveBeenCalledWith("org", "POST", "/categories/delete", { name: "Empty" });
 });
 
+it("links a location to its items", async () => {
+  show("/inventory/locations");
+  expect(await screen.findByRole("link", { name: "View items" })).toHaveAttribute("href", "/inventory/items?location=Rack%201");
+});
+
 it("renames a location", async () => {
   show("/inventory/locations");
   await userEvent.click(await screen.findByRole("button", { name: "Edit" }));

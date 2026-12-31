@@ -13,7 +13,7 @@ vi.mock("@/lib/inventoryApi", () => ({ inventoryApi: api }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ currentOrg: { id: "org" } }) }));
 
 const ADMIN = ["items.view", "items.manage", "movements.view", "stock.receive", "stock.issue", "stock.return", "stock.writeoff",
-  "stock.adjust", "requests.create", "requests.view_all", "requests.approve", "reports.view"];
+  "stock.adjust", "stock.move", "requests.create", "requests.view_all", "requests.approve", "reports.view"];
 const VIEWER = ["items.view", "movements.view", "requests.view_all"];
 
 const item = (over: object = {}) => ({
@@ -95,6 +95,26 @@ it("marks low and out of stock items", async () => {
   expect((await row("Cable")).getByText("Low stock")).toBeInTheDocument();
   expect((await row("Cable")).getByText("2 metre")).toBeInTheDocument();
   expect((await row("Panel")).getByText("Out of stock")).toBeInTheDocument();
+});
+
+it("opens the items of one location from its link", async () => {
+  serve({ "/items": page([]) });
+  show("/inventory/items?location=Rack%201");
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith("org", "/items", expect.objectContaining({ location: "Rack 1" })));
+});
+
+it("sets one location for the ticked items", async () => {
+  serve({ "/items": page([item(), item({ id: "i2", name: "Cable" })]), "/places": [] });
+  api.write.mockResolvedValue({ moved: 2 });
+  show("/inventory/items");
+  await userEvent.click(await screen.findByRole("button", { name: "Select all shown" }));
+  await userEvent.click(screen.getByRole("button", { name: "Set location 2" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await userEvent.type(dialog.getByLabelText(/New location/), "Rack 2");
+  await userEvent.type(dialog.getByLabelText(/Reason/), "Tidying");
+  await userEvent.click(dialog.getByRole("button", { name: "Set location for 2 items" }));
+  await waitFor(() => expect(api.write).toHaveBeenCalledWith("org", "POST", "/items/location",
+    { item_ids: ["i1", "i2"], to_location: "Rack 2", reason: "Tidying", person_responsible: "Admin" }));
 });
 
 it("opens the stock filter from a dashboard link", async () => {

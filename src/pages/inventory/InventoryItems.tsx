@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ItemFormDialog } from "@/components/inventory/ItemFormDialog";
 import { ItemRows } from "@/components/inventory/ItemRows";
+import { MoveManyDialog } from "@/components/inventory/MoveManyDialog";
 import { OldProductsImport } from "@/components/inventory/OldProductsImport";
 import { ConfirmDialog, DataState, Pager, stockStatusOptions } from "@/components/inventory/shared";
 import { useInventoryAccess, useInventoryFilters, useInventoryItems, useInventoryWrite } from "@/hooks/useInventory";
@@ -10,7 +11,7 @@ import { ManyButtons } from "./InventoryOverview";
 
 export default function InventoryItems() {
   const [params] = useSearchParams();
-  const [filters, setFilters] = useState({ search: params.get("search") ?? "", category: "", location: "", stock_status: params.get("stock") ?? "", status: "" });
+  const [filters, setFilters] = useState({ search: params.get("search") ?? "", category: params.get("category") ?? "", location: params.get("location") ?? "", stock_status: params.get("stock") ?? "", status: "" });
   const [page, setPage] = useState(1);
   const [form, setForm] = useState<{ item?: InventoryItem } | null>(null);
   // A search from the box at the top, while this page is already open.
@@ -20,6 +21,7 @@ export default function InventoryItems() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [asking, setAsking] = useState<"archive" | "delete" | null>(null);
   const write = useInventoryWrite("Done");
+  const [moving, setMoving] = useState(false);
   const pick = (id: string, on: boolean) => setPicked((now) => {
     const next = new Set(now);
     if (on) next.add(id); else next.delete(id);
@@ -82,6 +84,9 @@ export default function InventoryItems() {
           {picked.size > 0 && (
             <>
               <button type="button" className="btn" onClick={() => setPicked(new Set())}>Clear</button>
+              {can("stock.move") && !filters.status && (
+                <button type="button" className="btn main" onClick={() => setMoving(true)}>Set location {picked.size}</button>
+              )}
               <button type="button" className="btn" onClick={() => setAsking("archive")}>{filters.status ? "Restore" : "Archive"} {picked.size}</button>
               <button type="button" className="btn danger" onClick={() => setAsking("delete")}>Delete {picked.size}</button>
               <Link className="btn" to={`/inventory/labels?item=${[...picked][0]}`}>Print label</Link>
@@ -107,6 +112,7 @@ export default function InventoryItems() {
         </DataState>
       </section>
 
+      {moving && <MoveManyDialog ids={[...picked]} onClose={() => setMoving(false)} onSaved={() => setPicked(new Set())} />}
       {form && <ItemFormDialog item={form.item} onClose={() => setForm(null)} />}
       <ConfirmDialog open={!!asking} pending={write.isPending}
         title={asking === "delete" ? `Delete ${picked.size} selected?` : `${filters.status ? "Restore" : "Archive"} ${picked.size} selected?`}

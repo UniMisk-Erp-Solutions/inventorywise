@@ -3,7 +3,7 @@ import type { Identity } from "./auth.ts";
 import { transaction, type Client, type Pool } from "./db.ts";
 import { badRequest, conflict } from "./errors.ts";
 import { audit, insertMovement, issueInTx, lockItem } from "./service.ts";
-import { issueItem, positive, required, text, uuid, zeroOrMore } from "./validation.ts";
+import { changeLocation, issueItem, positive, required, text, uuid, zeroOrMore } from "./validation.ts";
 
 export const categoryInput = z.object({
   old: z.string().max(200).optional(), name: required("Name"), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#15803d"),
@@ -21,6 +21,9 @@ export const bulkInput = z.object({
   lines: z.array(z.object({ item_id: uuid, quantity: positive }).strict()).min(1, "Add at least one item").max(200),
   details: z.record(z.unknown()).default({}),
 }).strict();
+
+export const moveInput = changeLocation.omit({ operation_id: true })
+  .extend({ item_ids: z.array(uuid).min(1, "Tick at least one item").max(500) });
 
 /** The two lists work alike: a named thing that items point to by name. */
 const KINDS = {
@@ -134,6 +137,27 @@ export function saveBulk(db: Pool, who: Identity, { mode, lines, details }: z.ou
       }
     }
     return { saved: lines.length };
+  });
+}
+
+/** One place for several items: all are moved, or none. Items already there are left alone. */
+export function moveItems(db: Pool, who: Identity, input: z.output<typeof moveInput>) {
+  return transaction(db, async (tx) => {
+    let moved = 0;
+    // Always in the same order, so two moves saved together cannot block each other.
+    for (const id of [...new Set(input.item_ids)].sort()) {
+      const item = await lockItem(tx, who, id);
+      if (item.status === "ARCHIVED") throw conflict("item_archived", `${item.name} is archived`);
+      if (item.storage_location === input.to_location) continue;
+      await tx.query(
+        `INSERT INTO inventory_location_changes (org_id, item_id, to_location, change_date, person_responsible,
+           reason, notes, created_by, created_by_name)
+         VALUES ($1,$2,$3,COALESCE($4::date, CURRENT_DATE),$5,$6,$7,$8,$9)`,
+        [who.orgId, id, input.to_location, input.change_date, input.person_responsible, input.reason, input.notes,
+          who.userId, who.userName]);
+      moved++;
+    }
+    return { moved };
   });
 }
 

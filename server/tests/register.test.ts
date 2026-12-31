@@ -32,6 +32,17 @@ it("fixes stock from a count and records it", async () => {
   expect((await api.get("admin", "/counts")).data).toHaveLength(1);
 });
 
+it("sets one location for several items", async () => {
+  const a = await api.item(2, { storage_location: "Old shelf" });
+  const b = await api.item(1);
+  const move = (who: "admin" | "manager") => api.post(who, "/items/location",
+    { item_ids: [a.id, b.id], to_location: "Shelf 2", reason: "Tidying", person_responsible: "Asha" });
+  expect((await move("manager")).status).toBe(403);
+  expect((await move("admin")).data).toEqual({ moved: 2 });
+  expect((await api.get("admin", `/items/${b.id}`)).data.storage_location).toBe("Shelf 2");
+  expect((await move("admin")).data).toEqual({ moved: 0 });
+});
+
 it("saves several items together or not at all", async () => {
   const a = await api.item(5);
   const b = await api.item(1);

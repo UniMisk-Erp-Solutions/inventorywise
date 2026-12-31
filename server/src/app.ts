@@ -107,6 +107,7 @@ export function createApp(db: Pool, authenticate: Authenticate, photos?: PhotoSt
   }
   route("post", "/items/:id/delete", "items.manage", (who, req) => register.deleteItem(db, who, id(req)));
   route("get", "/location-changes", "movements.view", (who) => register.locationChanges(db, who));
+  route("post", "/items/location", "stock.move", (who, req) => register.moveItems(db, who, register.moveInput.parse(body(req))), 201);
   route("get", "/counts", "stock.adjust", (who) => register.counts(db, who));
   route("post", "/counts", "stock.adjust", (who, req) => register.saveCount(db, who, register.countInput.parse(body(req))), 201);
   // Each mode has its own permission, checked before anything is written.

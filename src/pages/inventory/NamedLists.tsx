@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { Link } from "react-router-dom";
 import { Card } from "@/components/inventory/design";
 import { ConfirmDialog, DataState } from "@/components/inventory/shared";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -65,6 +66,9 @@ function useNamed(kind: Kind) {
   };
 }
 
+/** Opens the items list showing only what carries this name. */
+const itemsOf = (filter: "category" | "location", name: string) => `/inventory/items?${filter}=${encodeURIComponent(name)}`;
+
 const matching = (rows: NamedRow[] | undefined, find: string) =>
   (rows ?? []).filter((r) => r.name.toLowerCase().includes(find.trim().toLowerCase()));
 
@@ -84,6 +88,7 @@ export function Categories() {
             <div key={c.name} className="row">
               <span style={{ width: 14, height: 14, borderRadius: 4, background: c.color ?? "#15803d" }} />
               <div className="sgrow"><b>{c.name}</b><div className="muted">{c.items} items</div></div>
+              {c.items > 0 && <Link className="btn" to={itemsOf("category", c.name)}>View items</Link>}
               {named.manage && (
                 <>
                   <button type="button" className="btn" onClick={() => named.setForm({ row: c })}>Edit</button>
@@ -121,14 +126,17 @@ export function Locations() {
               <tbody>
                 {rows.map((l) => (
                   <tr key={l.name}>
-                    <td><b>{l.name}</b></td><td>{l.type ?? "Room"}</td><td>{l.code ?? "—"}</td><td>{l.parent ?? "—"}</td><td>{l.capacity ?? "—"}</td><td>{l.items}</td>
+                    <td>{l.items > 0 ? <Link className="font-bold underline" to={itemsOf("location", l.name)}>{l.name}</Link> : <b>{l.name}</b>}</td><td>{l.type ?? "Room"}</td><td>{l.code ?? "—"}</td><td>{l.parent ?? "—"}</td><td>{l.capacity ?? "—"}</td><td>{l.items}</td>
                     <td>
-                      {named.manage && (
                         <div className="flex gap-1.5">
-                          <button type="button" className="btn" onClick={() => named.setForm({ row: l })}>Edit</button>
-                          <button type="button" className="btn danger" disabled={l.items > 0} onClick={() => named.setDeleting(l)}>Delete</button>
+                          {l.items > 0 && <Link className="btn whitespace-nowrap" to={itemsOf("location", l.name)}>View items</Link>}
+                          {named.manage && (
+                            <>
+                              <button type="button" className="btn" onClick={() => named.setForm({ row: l })}>Edit</button>
+                              <button type="button" className="btn danger" disabled={l.items > 0} onClick={() => named.setDeleting(l)}>Delete</button>
+                            </>
+                          )}
                         </div>
-                      )}
                     </td>
                   </tr>
                 ))}
