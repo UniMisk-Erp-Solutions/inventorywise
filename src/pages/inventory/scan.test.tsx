@@ -46,6 +46,7 @@ function show(answer: unknown = found, permissions = ADMIN, path = "/inventory/s
   api.get.mockImplementation(async (_org: string, path: string) => {
     if (path === "/me") return { user_id: "u", user_name: "Ravi", role: "x", permissions };
     if (path === "/items/filters") return { categories: [], locations: ["Rack 1"] };
+    if (path === "/places") return [];
     if (path === "/items") return { rows: [item], total: 1, page: 1, page_size: 25 };
     return typeof answer === "function" ? answer() : answer;
   });

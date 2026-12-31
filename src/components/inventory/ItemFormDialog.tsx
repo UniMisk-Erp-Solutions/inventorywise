@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useInventoryWrite } from "@/hooks/useInventory";
+import { useInventoryAccess, useInventoryWrite, usePlaces } from "@/hooks/useInventory";
 import type { InventoryItem } from "@/lib/inventoryApi";
 import { ImageField } from "./ItemImage";
 import { Field, ignoreEnter, isQuantity } from "./shared";
@@ -17,14 +17,19 @@ export function ItemFormDialog({ item, barcode, onClose, onSaved }: {
     unit: item?.unit ?? "piece", min_stock_level: String(item?.min_stock_level ?? 0),
     project: item?.project ?? "", barcode: item?.barcode ?? barcode ?? "", notes: item?.notes ?? "",
   });
-  const [location, setLocation] = useState("");
+  const [location, setLocation] = useState(item?.storage_location ?? "");
+  const { can, userName } = useInventoryAccess();
+  const places = usePlaces().data ?? [];
+  const move = useInventoryWrite("Location changed");
   const [image, setImage] = useState<string | null>();
   const [readingImage, setReadingImage] = useState(false);
   const [opening, setOpening] = useState("0");
   const save = useInventoryWrite<InventoryItem>(item ? "Item updated" : "Item added");
   const set = (field: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
   const zeroOrMore = (value: string) => isQuantity(value) || Number(value || NaN) === 0;
-  const valid = form.name.trim() && form.unit.trim() && zeroOrMore(form.min_stock_level) && (item || zeroOrMore(opening));
+  const valid = form.name.trim() && form.unit.trim() && zeroOrMore(form.min_stock_level) && (item || zeroOrMore(opening))
+    // A place can be changed, but not emptied.
+    && (!item?.storage_location || !!location.trim());
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -35,7 +40,18 @@ export function ItemFormDialog({ item, barcode, onClose, onSaved }: {
       item
         ? { method: "PATCH", path: `/items/${item.id}`, body }
         : { path: "/items", body: { ...body, opening_quantity: Number(opening), storage_location: location } },
-      { onSuccess: (saved) => { onSaved?.(saved); onClose(); } },
+      {
+        onSuccess: (saved) => {
+          const done = () => { onSaved?.(saved); onClose(); };
+          const to = location.trim();
+          if (!item || !to || to === (item.storage_location ?? "")) return done();
+          // A change of place has its own record, the same as the Move button.
+          move.mutate(
+            { path: "/items/location", body: { item_ids: [item.id], to_location: to, reason: "Changed in Edit item", person_responsible: userName } },
+            { onSuccess: done },
+          );
+        },
+      },
     );
   };
 
@@ -45,7 +61,7 @@ export function ItemFormDialog({ item, barcode, onClose, onSaved }: {
         <DialogHeader>
           <DialogTitle>{item ? "Edit item" : "Add item"}</DialogTitle>
           <DialogDescription>
-            {item ? "Stock and location have their own actions, so that each change is recorded." : "Later stock changes are recorded as movements."}
+            {item ? "Stock has its own actions. A new location is recorded in the location history." : "Later stock changes are recorded as movements."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} onKeyDown={ignoreEnter} className="space-y-4">
@@ -58,14 +74,15 @@ export function ItemFormDialog({ item, barcode, onClose, onSaved }: {
             <Field label="Unit" required list="inventory-units" value={form.unit} onChange={set("unit")} />
             {!item && <Field label="Opening quantity" required inputMode="decimal" value={opening} onChange={setOpening} />}
             <Field label="Minimum stock level" required inputMode="decimal" value={form.min_stock_level} onChange={set("min_stock_level")} />
-            {!item && <Field label="Storage location" value={location} onChange={setLocation} />}
+            {(!item || can("stock.move")) && <Field label="Storage location" list="inventory-places" value={location} onChange={setLocation} />}
             <Field label="Project" value={form.project} onChange={set("project")} />
           </div>
           <Field label="Notes" multiline value={form.notes} onChange={set("notes")} />
+          <datalist id="inventory-places">{places.map((p) => <option key={p.name} value={p.name} />)}</datalist>
           <datalist id="inventory-units">{UNITS.map((unit) => <option key={unit} value={unit} />)}</datalist>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={!valid || readingImage || save.isPending}>{save.isPending ? "Saving..." : "Save"}</Button>
+            <Button type="submit" disabled={!valid || readingImage || save.isPending || move.isPending}>{save.isPending || move.isPending ? "Saving..." : "Save"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

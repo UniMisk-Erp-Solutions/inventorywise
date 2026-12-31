@@ -131,6 +131,30 @@ it("adds stock with the + button, only after Add", async () => {
     expect.objectContaining({ movement_type: "STOCK_IN", item_id: "i1", quantity: 3 })));
 });
 
+it("changes the location from the Edit item form", async () => {
+  serve({ "/places": [], "/items/i1": {
+    ...item({ storage_location: "A1" }), totals: { received: 0, issued: 0, returned: 0, damaged: 0, lost: 0, adjusted: 0 },
+    usage: [], requests: [], location_changes: [], out_requests: [],
+  } });
+  api.write.mockResolvedValue(item());
+  show("/inventory/items/i1");
+  await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const place = dialog.getByLabelText("Storage location");
+  expect(place).toHaveValue("A1");
+  await userEvent.clear(place);
+  await userEvent.type(place, "B3");
+  await userEvent.click(dialog.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(api.write).toHaveBeenCalledWith("org", "POST", "/items/location",
+    { item_ids: ["i1"], to_location: "B3", reason: "Changed in Edit item", person_responsible: "Admin" }));
+});
+
+it("shows the description beside the name in the list", async () => {
+  serve({ "/items": page([item({ description: "8GB RAM\n128GB SSD" })]) });
+  show("/inventory/items");
+  expect(await screen.findByText("· 8GB RAM, 128GB SSD")).toBeInTheDocument();
+});
+
 it("opens the stock filter from a dashboard link", async () => {
   serve({ "/items": page([]) });
   show("/inventory/items?stock=LOW_STOCK");
