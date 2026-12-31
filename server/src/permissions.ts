@@ -1,4 +1,4 @@
-/** Roles come from the existing org_members table; none are defined here. */
+/** A member's role is kept in app_members. */
 export type Role = "org_admin" | "inventory_manager" | "staff" | "viewer";
 
 export type Permission =
@@ -14,12 +14,13 @@ export type Permission =
   | "requests.create"
   | "requests.view_all"
   | "requests.approve"
-  | "reports.view";
+  | "reports.view"
+  | "team.manage";
 
 const all: Permission[] = [
   "items.view", "items.manage", "movements.view", "stock.receive", "stock.issue", "stock.return",
   "stock.writeoff", "stock.adjust", "stock.move", "requests.create", "requests.view_all",
-  "requests.approve", "reports.view",
+  "requests.approve", "reports.view", "team.manage",
 ];
 
 const byRole: Record<Role, Permission[]> = {

@@ -13,19 +13,8 @@ import { ScanProvider } from "@/components/inventory/ScanProvider";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 
 // Pages
-import Index from "./pages/Index";
 import Auth from "./pages/Auth";
-import Products from "./pages/Products";
-import Categories from "./pages/Categories";
-import Locations from "./pages/Locations";
-import CheckIn from "./pages/CheckIn";
-import CheckOut from "./pages/CheckOut";
-import Transfers from "./pages/Transfers";
-import Audits from "./pages/Audits";
-import Reports from "./pages/Reports";
-import Labels from "./pages/Labels";
 import Settings from "./pages/Settings";
-import AdminDashboard from "./pages/AdminDashboard";
 import InventoryOverview from "./pages/inventory/InventoryOverview";
 import InventoryItems from "./pages/inventory/InventoryItems";
 import InventoryItemDetail from "./pages/inventory/InventoryItemDetail";
@@ -56,96 +45,17 @@ const App = () => (
           <ScanProvider>
           <Routes>
             {/* Public routes */}
-            <Route path="/" element={<Index />} />
+            <Route path="/" element={<Navigate to="/inventory" replace />} />
             <Route path="/auth" element={<Auth />} />
+            <Route path="/set-password" element={<Auth />} />
             
             {/* Authenticated routes with sidebar layout */}
             <Route path="/dashboard" element={<Navigate to="/inventory" replace />} />
-            <Route
-              path="/products"
-              element={
-                <AuthenticatedLayout>
-                  <Products />
-                </AuthenticatedLayout>
-              }
-            />
-            <Route
-              path="/categories"
-              element={
-                <AuthenticatedLayout>
-                  <Categories />
-                </AuthenticatedLayout>
-              }
-            />
-            <Route
-              path="/locations"
-              element={
-                <AuthenticatedLayout>
-                  <Locations />
-                </AuthenticatedLayout>
-              }
-            />
-            <Route
-              path="/check-in"
-              element={
-                <AuthenticatedLayout>
-                  <CheckIn />
-                </AuthenticatedLayout>
-              }
-            />
-            <Route
-              path="/check-out"
-              element={
-                <AuthenticatedLayout>
-                  <CheckOut />
-                </AuthenticatedLayout>
-              }
-            />
-            <Route
-              path="/transfers"
-              element={
-                <AuthenticatedLayout>
-                  <Transfers />
-                </AuthenticatedLayout>
-              }
-            />
-            <Route
-              path="/audits"
-              element={
-                <AuthenticatedLayout>
-                  <Audits />
-                </AuthenticatedLayout>
-              }
-            />
-            <Route
-              path="/reports"
-              element={
-                <AuthenticatedLayout>
-                  <Reports />
-                </AuthenticatedLayout>
-              }
-            />
-            <Route
-              path="/labels"
-              element={
-                <AuthenticatedLayout>
-                  <Labels />
-                </AuthenticatedLayout>
-              }
-            />
             <Route
               path="/settings"
               element={
                 <AuthenticatedLayout>
                   <Settings />
-                </AuthenticatedLayout>
-              }
-            />
-            <Route
-              path="/admin"
-              element={
-                <AuthenticatedLayout>
-                  <AdminDashboard />
                 </AuthenticatedLayout>
               }
             />

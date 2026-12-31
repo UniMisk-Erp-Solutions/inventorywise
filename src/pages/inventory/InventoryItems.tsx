@@ -3,7 +3,6 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ItemFormDialog } from "@/components/inventory/ItemFormDialog";
 import { ItemRows } from "@/components/inventory/ItemRows";
 import { MoveManyDialog } from "@/components/inventory/MoveManyDialog";
-import { OldProductsImport } from "@/components/inventory/OldProductsImport";
 import { ConfirmDialog, DataState, Pager, stockStatusOptions } from "@/components/inventory/shared";
 import { useInventoryAccess, useInventoryFilters, useInventoryItems, useInventoryWrite } from "@/hooks/useInventory";
 import type { InventoryItem } from "@/lib/inventoryApi";
@@ -100,7 +99,6 @@ export default function InventoryItems() {
           <h2>{query.data?.total ?? 0} items</h2>
           {can("items.manage") && (
             <div className="flex flex-wrap gap-2">
-              <OldProductsImport />
               <button type="button" className="btn main" onClick={() => setForm({})}>Add item</button>
             </div>
           )}

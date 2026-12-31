@@ -244,7 +244,7 @@ Records physical stock (panels, laminates, cables, equipment and so on): what ex
 | Screens | `src/pages/inventory`, `src/components/inventory`, `src/hooks/useInventory.ts`, `src/lib/inventoryApi.ts` |
 | Node.js API | `server/src` (Express), served under `/api/inventory` |
 | Database | A dedicated PostgreSQL, migrations in `server/migrations` |
-| Login, organisations, roles | The existing Supabase login. The API verifies each token there and reads the role from `org_members` |
+| Login, organisations, roles | The application's own, in PostgreSQL (`app_users`, `app_members`, `app_sessions`). Passwords are stored as scrypt hashes |
 
 The Products, Check In, Check Out, Transfers and Audits pages are separate. They still use the Supabase database and do not share stock with the Stock Register.
 
@@ -345,12 +345,22 @@ All paths start with `/api/inventory` and need `Authorization: Bearer <login tok
 
 ### Run locally
 
-Needs Node.js 24 and a PostgreSQL database. Set `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for the API.
+Needs Node.js 24 and a PostgreSQL database. Set `DATABASE_URL` for the API (and the `S3_*` settings to keep photos in S3).
 
 ```sh
 npm run server:migrate
 npm run server        # port 3001; `npm run dev` forwards /api to it
 ```
+
+### Login
+
+Users, roles and sessions are in PostgreSQL. Admins add people in Settings and send them the one-time link shown there, with which they choose a password. The first admin, or an admin who is locked out, gets a link from the server:
+
+```sh
+node server/src/users.ts you@example.com "Your Name"
+```
+
+It prints `/set-password#...`; open that path on the app's address within 7 days.
 
 ### Checks
 
@@ -387,11 +397,8 @@ curl http://<WEB_BIND>/api/inventory/health
 
 ### Known limitations
 
-- The Stock Register needs the Supabase login to be reachable.
 - Approving does not reserve stock, so an approved request can still find too little left to issue.
 - Storage location is text on each item; one item is not split across several locations.
 - Barcode type (EAN, Code 128 and so on) is not stored; the scanner only sends the characters.
 - The scanner must be set to send Enter after each barcode; otherwise only the Scan Barcode page works, by pressing Enter or Search.
-- The older Check In and Check Out pages in the Inventory menu are separate from the popup's buttons and do not share stock with them. They also open the Stock Register popup when scanned. To add a product there, type its barcode or name.
-- The Label Center page in the Inventory menu is a separate demo with made-up products and does not print. Use Print Labels in the Stock Register.
 - The camera needs HTTPS, so camera scanning on other pages does not work over a plain `http://` address.

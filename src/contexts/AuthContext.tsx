@@ -1,20 +1,15 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { User, Session } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { authRequest, getToken, setToken, SIGNED_OUT } from "@/lib/session";
 
-interface Organization {
-  id: string;
-  name: string;
-  mode: "HOUSEHOLD" | "WORKSHOP" | "BOTH";
-  logo_url: string | null;
-}
+export interface User { id: string; email: string; full_name: string }
+export interface Organization { id: string; name: string; role: string }
 
 interface AuthContextType {
   user: User | null;
-  session: Session | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
-  signUp: (email: string, password: string, fullName: string) => Promise<{ error: Error | null }>;
+  signIn: (email: string, password: string) => Promise<void>;
+  /** Chooses a password with a one-time link, which also signs in. */
+  setPassword: (link: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   organizations: Organization[];
   currentOrg: Organization | null;
@@ -26,144 +21,50 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
-  const [currentOrg, setCurrentOrg] = useState<Organization | null>(null);
+  const [orgId, setOrgId] = useState(() => localStorage.getItem("currentOrgId"));
+  const [loading, setLoading] = useState(() => !!getToken());
+  const currentOrg = organizations.find((o) => o.id === orgId) ?? organizations[0] ?? null;
+
+  const clear = useCallback(() => { setUser(null); setOrganizations([]); }, []);
+
+  const load = useCallback(async () => {
+    if (!getToken()) return clear();
+    const me = await authRequest<{ user: User; organizations: Organization[] }>("/me");
+    setUser(me.user);
+    setOrganizations(me.organizations);
+  }, [clear]);
 
   useEffect(() => {
-    // Set up auth state listener first
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        
-        if (session?.user) {
-          // Defer fetching organizations
-          setTimeout(() => {
-            fetchOrganizations(session.user.id);
-          }, 0);
-        } else {
-          setOrganizations([]);
-          setCurrentOrg(null);
-        }
-      }
-    );
+    load().catch(() => undefined).finally(() => setLoading(false));
+    window.addEventListener(SIGNED_OUT, clear);
+    return () => window.removeEventListener(SIGNED_OUT, clear);
+  }, [load, clear]);
 
-    // Then check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      
-      if (session?.user) {
-        fetchOrganizations(session.user.id);
-      }
-      
-      setLoading(false);
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  const fetchOrganizations = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from("org_members")
-        .select(`
-          org_id,
-          organizations (
-            id,
-            name,
-            mode,
-            logo_url
-          )
-        `)
-        .eq("user_id", userId)
-        .eq("status", "active");
-
-      if (error) {
-        console.error("Error fetching organizations:", error);
-        return;
-      }
-
-      const orgs = data
-        ?.map((m) => m.organizations as unknown as Organization)
-        .filter(Boolean) || [];
-      
-      setOrganizations(orgs);
-      
-      // Set current org from localStorage or first available
-      const savedOrgId = localStorage.getItem("currentOrgId");
-      const savedOrg = orgs.find((o) => o.id === savedOrgId);
-      
-      if (savedOrg) {
-        setCurrentOrg(savedOrg);
-      } else if (orgs.length > 0) {
-        setCurrentOrg(orgs[0]);
-        localStorage.setItem("currentOrgId", orgs[0].id);
-      }
-    } catch (err) {
-      console.error("Error fetching organizations:", err);
-    }
-  };
-
-  const refreshOrganizations = async () => {
-    if (user) {
-      await fetchOrganizations(user.id);
-    }
-  };
-
-  const handleSetCurrentOrg = (org: Organization) => {
-    setCurrentOrg(org);
-    localStorage.setItem("currentOrgId", org.id);
-  };
-
-  const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    return { error };
-  };
-
-  const signUp = async (email: string, password: string, fullName: string) => {
-    const redirectUrl = `${window.location.origin}/dashboard`;
-    
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: redirectUrl,
-        data: {
-          full_name: fullName,
-        },
-      },
-    });
-    return { error };
+  const enter = async (path: string, body: object) => {
+    const { token } = await authRequest<{ token: string }>(path, body);
+    setToken(token);
+    await load();
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
-    setOrganizations([]);
-    setCurrentOrg(null);
+    await authRequest("/logout", {}).catch(() => undefined);
+    setToken(null);
     localStorage.removeItem("currentOrgId");
+    clear();
+  };
+
+  const setCurrentOrg = (org: Organization) => {
+    setOrgId(org.id);
+    localStorage.setItem("currentOrgId", org.id);
   };
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        session,
-        loading,
-        signIn,
-        signUp,
-        signOut,
-        organizations,
-        currentOrg,
-        setCurrentOrg: handleSetCurrentOrg,
-        refreshOrganizations,
-      }}
-    >
+    <AuthContext.Provider value={{
+      user, loading, organizations, currentOrg, setCurrentOrg, signOut, refreshOrganizations: load,
+      signIn: (email, password) => enter("/login", { email, password }),
+      setPassword: (link, password) => enter("/set-password", { token: link, password }),
+    }}>
       {children}
     </AuthContext.Provider>
   );
@@ -171,8 +72,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
+  if (context === undefined) throw new Error("useAuth must be used within an AuthProvider");
   return context;
 }

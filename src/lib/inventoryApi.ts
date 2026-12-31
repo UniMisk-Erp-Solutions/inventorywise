@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { getToken, sessionEnded } from "@/lib/session";
 import { readAsDataUrl } from "./image";
 
 export type MovementType = "STOCK_IN" | "ISSUE" | "RETURN" | "DAMAGED" | "LOST" | "ADJUSTMENT";
@@ -137,13 +137,12 @@ export interface Page<T> {
 export type Params = Record<string, string | number | undefined>;
 
 async function send(orgId: string, path: string, init: RequestInit = {}): Promise<Response> {
-  const { data } = await supabase.auth.getSession();
   let response: Response;
   try {
     response = await fetch(`/api/inventory${path}`, {
       ...init,
       headers: {
-        Authorization: `Bearer ${data.session?.access_token ?? ""}`,
+        Authorization: `Bearer ${getToken() ?? ""}`,
         "X-Org-Id": orgId,
         ...(init.body ? { "Content-Type": "application/json" } : {}),
       },
@@ -153,6 +152,7 @@ async function send(orgId: string, path: string, init: RequestInit = {}): Promis
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
+    if (response.status === 401) sessionEnded();
     throw new Error(body?.error?.message ?? "The inventory server is not available right now.");
   }
   return response;

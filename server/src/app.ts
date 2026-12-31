@@ -1,12 +1,13 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import { ZodError } from "zod";
-import type { Authenticate, Identity } from "./auth.ts";
+import { authRoutes, type Authenticate, type Identity } from "./auth.ts";
 import type { Pool } from "./db.ts";
 import { AppError, badRequest, forbidden } from "./errors.ts";
 import { permissionsFor, type Permission } from "./permissions.ts";
 import type { PhotoStore } from "./photos.ts";
 import * as register from "./register.ts";
 import * as service from "./service.ts";
+import * as team from "./team.ts";
 import * as v from "./validation.ts";
 
 export function createApp(db: Pool, authenticate: Authenticate, photos?: PhotoStore) {
@@ -20,6 +21,8 @@ export function createApp(db: Pool, authenticate: Authenticate, photos?: PhotoSt
     await db.query("SELECT 1 FROM inventory_items LIMIT 1");
     res.json({ status: "ok" });
   });
+
+  app.use("/api/auth", authRoutes(db));
 
   const api = express.Router();
   api.use(async (req, res, next) => {
@@ -53,6 +56,14 @@ export function createApp(db: Pool, authenticate: Authenticate, photos?: PhotoSt
     const { userId, userName, role } = res.locals.identity as Identity;
     res.json({ user_id: userId, user_name: userName, role, permissions: permissionsFor(role) });
   });
+
+  route("get", "/team", "team.manage", (who) => team.list(db, who));
+  route("post", "/team", "team.manage", (who, req) => team.add(db, who, team.addInput.parse(body(req))), 201);
+  route("patch", "/team/:id", "team.manage", (who, req) => team.setRole(db, who, id(req), team.roleInput.parse(body(req)).role));
+  route("post", "/team/:id/remove", "team.manage", (who, req) => team.remove(db, who, id(req)));
+  route("post", "/team/:id/link", "team.manage", (who, req) => team.newLink(db, who, id(req)));
+  route("patch", "/organisation", "team.manage", (who, req) =>
+    team.renameOrganisation(db, who, team.organisationInput.parse(body(req)).name));
 
   route("get", "/dashboard", "items.view", (who) => service.dashboard(db, who));
 

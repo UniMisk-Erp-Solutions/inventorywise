@@ -11,8 +11,6 @@ import StockCount from "./StockCount";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), write: vi.fn(), download: vi.fn() }));
 vi.mock("@/lib/inventoryApi", () => ({ inventoryApi: api }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-vi.mock("@/hooks/useMasterAdmin", () => ({ useMasterAdmin: () => ({ data: false }) }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ currentOrg: { id: "org", name: "Demo" }, organizations: [{ id: "org", name: "Demo" }] }),
 }));
