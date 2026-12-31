@@ -48,6 +48,21 @@ it("sets one location for several items", async () => {
   expect((await move("admin")).data).toEqual({ moved: 0 });
 });
 
+it("keeps items inside a box, which move with it and stay when it is deleted", async () => {
+  const box = await api.item(1, { name: "White box", storage_location: "F1" });
+  const inside = await api.item(3, { name: "Screws", parent_id: box.id });
+  expect(inside).toMatchObject({ parent_id: box.id, parent_name: "White box", storage_location: "F1" });
+  expect((await api.get("admin", `/items/${box.id}`)).data.contents).toEqual([expect.objectContaining({ id: inside.id })]);
+  expect((await api.post("admin", "/items", { name: "x", unit: "piece", parent_id: inside.id })).status).toBe(409);
+  expect((await api.post("otherAdmin", "/items", { name: "x", unit: "piece", parent_id: box.id })).status).toBe(404);
+  await api.post("admin", "/items/location", { item_ids: [box.id], to_location: "G1", reason: "x", person_responsible: "A" });
+  expect((await api.get("admin", `/items/${inside.id}`)).data.storage_location).toBe("G1");
+  await api.post("admin", "/places", { old: "G1", name: "G9" });
+  expect((await api.get("admin", `/items/${inside.id}`)).data.storage_location).toBe("G9");
+  expect((await api.post("admin", `/items/${box.id}/delete`)).status).toBe(200);
+  expect((await api.get("admin", `/items/${inside.id}`)).data).toMatchObject({ parent_id: null, available_quantity: 3 });
+});
+
 it("saves several items together or not at all", async () => {
   const a = await api.item(5);
   const b = await api.item(1);

@@ -19,7 +19,9 @@ const STILL_OUT = "r.status IN ('PARTIALLY_ISSUED', 'ISSUED') AND r.issued_quant
 const outQuantity = (type: "OFFICE" | "OUTSIDE") => `(SELECT COALESCE(sum(r.issued_quantity - r.returned_quantity), 0)
   FROM inventory_requests r WHERE r.org_id = i.org_id AND r.item_id = i.id AND r.issue_type = '${type}' AND ${STILL_OUT})`;
 
-const ITEM_COLUMNS = `i.id, i.barcode, i.name, i.notes, i.category, i.description, i.unit, i.opening_quantity,
+const ITEM_COLUMNS = `i.parent_id,
+  (SELECT p.name FROM inventory_items p WHERE p.org_id = i.org_id AND p.id = i.parent_id) AS parent_name,
+  i.id, i.barcode, i.name, i.notes, i.category, i.description, i.unit, i.opening_quantity,
   i.available_quantity, i.min_stock_level, i.storage_location, i.project, i.status,
   i.created_by_name, i.created_at, i.updated_at,
   (SELECT g.id FROM inventory_item_images g WHERE g.org_id = i.org_id AND g.item_id = i.id) AS image_id,
@@ -118,6 +120,9 @@ export async function getItem(db: Queryable, who: Identity, id: string) {
 
 export async function itemDetails(db: Pool, who: Identity, id: string) {
   const item = await getItem(db, who, id);
+  const contents = (await db.query(
+    `SELECT ${ITEM_COLUMNS} FROM inventory_items i WHERE i.org_id = $1 AND i.parent_id = $2 AND i.status = 'ACTIVE'
+      ORDER BY lower(i.name), i.id`, [who.orgId, id])).rows;
   const [totals, requests, usage, imported, locations, out, permanent] = await Promise.all([
     db.query(
       `SELECT COALESCE(sum(quantity) FILTER (WHERE movement_type = 'STOCK_IN'), 0) AS received,
@@ -156,7 +161,7 @@ export async function itemDetails(db: Pool, who: Identity, id: string) {
       [who.orgId, id, can(who, "requests.view_all"), who.userId]),
   ]);
   return {
-    ...item, totals: totals.rows[0], requests: requests.rows, usage: usage.rows,
+    ...item, contents, totals: totals.rows[0], requests: requests.rows, usage: usage.rows,
     import_source: imported.rows[0]?.import_source ?? null, location_changes: locations.rows,
     out_requests: out.rows, permanent_requests: permanent.rows,
   };
@@ -203,13 +208,20 @@ export async function findByBarcode(db: Pool, who: Identity, barcode: string) {
 
 export function createItem(db: Pool, who: Identity, input: CreateItem, photos?: PhotoStore) {
   return transaction(db, async (tx) => {
+    let place = input.storage_location;
+    if (input.parent_id) {
+      const box = await getItem(tx, who, input.parent_id);
+      if (box.parent_id) throw conflict("nested_box", `${box.name} is already inside another item`);
+      // what is inside a box is where the box is
+      place = box.storage_location;
+    }
     const { rows } = await tx.query(
       `INSERT INTO inventory_items (org_id, name, category, description, unit, opening_quantity,
-         min_stock_level, storage_location, project, created_by, created_by_name, barcode, notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+         min_stock_level, storage_location, project, created_by, created_by_name, barcode, notes, parent_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
       [who.orgId, input.name, input.category, input.description, input.unit, input.opening_quantity,
-        input.min_stock_level, input.storage_location, input.project, who.userId, who.userName,
-        input.barcode ?? null, input.notes]);
+        input.min_stock_level, place, input.project, who.userId, who.userName,
+        input.barcode ?? null, input.notes, input.parent_id ?? null]);
     if (input.image) await saveImage(tx, who, rows[0].id, input.image, photos);
     await audit(tx, who, "create", "inventory_item", rows[0].id, withoutImage(input));
     return getItem(tx, who, rows[0].id);

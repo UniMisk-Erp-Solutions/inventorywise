@@ -51,6 +51,7 @@ const App = () => (
             
             {/* Authenticated routes with sidebar layout */}
             <Route path="/dashboard" element={<Navigate to="/inventory" replace />} />
+            <Route path="/items" element={<Navigate to="/inventory/items" replace />} />
             <Route
               path="/settings"
               element={

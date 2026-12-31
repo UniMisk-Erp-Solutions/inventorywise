@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ActionCards } from "@/components/inventory/ActionCards";
+import { Contents } from "@/components/inventory/Contents";
 import { ItemFormDialog } from "@/components/inventory/ItemFormDialog";
 import { Card, Chip } from "@/components/inventory/design";
 import { LoanRows } from "@/components/inventory/LoanRows";
@@ -43,6 +44,7 @@ export default function InventoryItemDetail() {
           <>
             <h1>{item.name}</h1>
             <p className="sub">{item.description ?? "No description"}</p>
+            {item.parent_id && <p>Inside <Link to={`/inventory/items/${item.parent_id}`}>{item.parent_name}</Link></p>}
             {item.status === "ACTIVE" && <ActionCards key={item.id} item={item} nothingOut={!item.out_requests.length} />}
             <div className="btns">
               {ACTIONS.filter((a) => can(a.permission) && item.status === "ACTIVE").map((a) => (
@@ -100,6 +102,7 @@ export default function InventoryItemDetail() {
               </p>
             )}
 
+            {!item.parent_id && (item.contents?.length > 0 || can("items.manage")) && <Contents key={`inside-${item.id}`} box={item} contents={item.contents ?? []} />}
             {item.out_requests.length > 0 && <Card title="Who has it now"><LoanRows rows={item.out_requests} /></Card>}
             {item.permanent_requests?.length > 0 && (
               <Card title="Given permanently">

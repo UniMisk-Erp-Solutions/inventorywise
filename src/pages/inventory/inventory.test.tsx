@@ -155,6 +155,19 @@ it("shows the description beside the name in the list", async () => {
   expect(await screen.findByText("· 8GB RAM, 128GB SSD")).toBeInTheDocument();
 });
 
+it("adds a thing inside a box", async () => {
+  serve({ "/places": [], "/items/i1": {
+    ...item({ name: "White box" }), totals: { received: 0, issued: 0, returned: 0, damaged: 0, lost: 0, adjusted: 0 },
+    usage: [], requests: [], location_changes: [], out_requests: [], contents: [],
+  } });
+  api.write.mockResolvedValue({});
+  show("/inventory/items/i1");
+  await userEvent.type(await screen.findByLabelText("Name of the thing inside"), "Screws");
+  await userEvent.click(screen.getByRole("button", { name: "Add inside" }));
+  await waitFor(() => expect(api.write).toHaveBeenCalledWith("org", "POST", "/items",
+    { name: "Screws", unit: "piece", opening_quantity: 1, parent_id: "i1" }));
+});
+
 it("opens the stock filter from a dashboard link", async () => {
   serve({ "/items": page([]) });
   show("/inventory/items?stock=LOW_STOCK");

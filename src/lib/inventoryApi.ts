@@ -9,6 +9,8 @@ export type RequestStatus =
   | "PENDING" | "APPROVED" | "REJECTED" | "PARTIALLY_ISSUED" | "ISSUED" | "CLOSED" | "CANCELLED";
 
 export interface InventoryItem {
+  parent_id?: string | null;
+  parent_name?: string | null;
   id: string;
   barcode: string | null;
   notes: string | null;
@@ -105,6 +107,7 @@ export interface BarcodeResult {
 }
 
 export interface InventoryItemDetails extends InventoryItem {
+  contents: InventoryItem[];
   totals: Record<"received" | "issued" | "returned" | "damaged" | "lost" | "adjusted", number>;
   requests: InventoryRequest[];
   usage: {

@@ -66,6 +66,8 @@ export const createItem = z.object({
   storage_location: text(),
   min_stock_level: zeroOrMore.default(0),
   opening_quantity: zeroOrMore.default(0),
+  /** The box this item is inside. */
+  parent_id: uuid.optional(),
 }).strict();
 
 // strict(): sending a quantity or location here is an error, never a silent overwrite.

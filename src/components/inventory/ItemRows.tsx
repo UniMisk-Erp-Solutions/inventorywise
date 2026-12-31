@@ -36,7 +36,8 @@ export function ItemRows({ items, picked, onPick }: {
               <Link className="name" to={`/inventory/items/${item.id}`}>{item.name}</Link>
               {/* Tells apart items that share a name, such as adapters of different wattage. */}
               {item.description?.trim() && <span className="font-semibold"> · {item.description.trim().split(/\s*\n+\s*/).join(", ")}</span>}
-              <div className="muted">{[item.barcode ?? "No barcode yet", item.category ?? "No category", item.storage_location ?? "No place"].join(" · ")}</div>
+              <div className="muted">{[item.barcode ?? "No barcode yet", item.category ?? "No category", item.storage_location ?? "No place",
+                ...(item.parent_name ? [`inside ${item.parent_name}`] : [])].join(" · ")}</div>
               {outSummary(item) && <div className="muted">{outSummary(item)}</div>}
             </div>
             <Chip item={item} />
