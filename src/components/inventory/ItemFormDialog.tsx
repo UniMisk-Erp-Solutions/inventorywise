@@ -9,8 +9,8 @@ import { Field, ignoreEnter, isQuantity } from "./shared";
 const UNITS = ["piece", "box", "metre", "kg", "litre", "set", "roll", "sheet"];
 
 /** Mount this only while it is open, so the form starts fresh each time. */
-export function ItemFormDialog({ item, barcode, onClose, onSaved }: {
-  item?: InventoryItem; barcode?: string; onClose: () => void; onSaved?: (item: InventoryItem) => void;
+export function ItemFormDialog({ item, box, barcode, onClose, onSaved }: {
+  item?: InventoryItem; /** A new item goes inside this one. */ box?: InventoryItem; barcode?: string; onClose: () => void; onSaved?: (item: InventoryItem) => void;
 }) {
   const [form, setForm] = useState({
     name: item?.name ?? "", category: item?.category ?? "", description: item?.description ?? "",
@@ -39,7 +39,7 @@ export function ItemFormDialog({ item, barcode, onClose, onSaved }: {
     save.mutate(
       item
         ? { method: "PATCH", path: `/items/${item.id}`, body }
-        : { path: "/items", body: { ...body, opening_quantity: Number(opening), storage_location: location } },
+        : { path: "/items", body: { ...body, opening_quantity: Number(opening), ...(box ? { parent_id: box.id } : { storage_location: location }) } },
       {
         onSuccess: (saved) => {
           const done = () => { onSaved?.(saved); onClose(); };
@@ -59,7 +59,7 @@ export function ItemFormDialog({ item, barcode, onClose, onSaved }: {
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{item ? "Edit item" : "Add item"}</DialogTitle>
+          <DialogTitle>{item ? "Edit item" : box ? `Add inside ${box.name}` : "Add item"}</DialogTitle>
           <DialogDescription>
             {item ? "Stock has its own actions. A new location is recorded in the location history." : "Later stock changes are recorded as movements."}
           </DialogDescription>
@@ -74,7 +74,7 @@ export function ItemFormDialog({ item, barcode, onClose, onSaved }: {
             <Field label="Unit" required list="inventory-units" value={form.unit} onChange={set("unit")} />
             {!item && <Field label="Opening quantity" required inputMode="decimal" value={opening} onChange={setOpening} />}
             <Field label="Minimum stock level" required inputMode="decimal" value={form.min_stock_level} onChange={set("min_stock_level")} />
-            {(!item || can("stock.move")) && <Field label="Storage location" list="inventory-places" value={location} onChange={setLocation} />}
+            {!box && (!item || can("stock.move")) && <Field label="Storage location" list="inventory-places" value={location} onChange={setLocation} />}
             <Field label="Project" value={form.project} onChange={set("project")} />
           </div>
           <Field label="Notes" multiline value={form.notes} onChange={set("notes")} />

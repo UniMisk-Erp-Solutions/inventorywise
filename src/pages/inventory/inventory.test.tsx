@@ -162,10 +162,13 @@ it("adds a thing inside a box", async () => {
   } });
   api.write.mockResolvedValue({});
   show("/inventory/items/i1");
-  await userEvent.type(await screen.findByLabelText("Name of the thing inside"), "Screws");
-  await userEvent.click(screen.getByRole("button", { name: "Add inside" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Add inside" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.queryByLabelText("Storage location")).not.toBeInTheDocument();
+  await userEvent.type(dialog.getByLabelText(/Item name/), "Screws");
+  await userEvent.click(dialog.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(api.write).toHaveBeenCalledWith("org", "POST", "/items",
-    { name: "Screws", unit: "piece", opening_quantity: 1, parent_id: "i1" }));
+    expect.objectContaining({ name: "Screws", unit: "piece", opening_quantity: 0, parent_id: "i1" })));
 });
 
 it("opens the stock filter from a dashboard link", async () => {
