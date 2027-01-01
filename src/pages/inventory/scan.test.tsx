@@ -183,7 +183,7 @@ describe("any page", () => {
     burst();
     await popup();
     await new Promise((resolve) => setTimeout(resolve, 400));
-    expect(api.get.mock.calls.filter(([, path]) => path === "/items")).toHaveLength(1);
+    expect(api.get.mock.calls.filter(([, path, params]) => path === "/items" && params.page_size !== 1)).toHaveLength(1);
   });
 
   it("shows the next product when another barcode is scanned", async () => {

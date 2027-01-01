@@ -37,6 +37,8 @@ export default function InventoryItems() {
   // Searching or filtering looks inside boxes too.
   const top = search || filters.category || filters.location || filters.stock_status ? "" : "1";
   const query = useInventoryItems({ ...filters, search, top, page, page_size: 25 });
+  // The count at the top includes what is inside boxes, though the list does not show those.
+  const everything = useInventoryItems({ status: filters.status, page: 1, page_size: 1 }, !!top);
 
   const set = (field: keyof typeof filters) => (value: string) => {
     setFilters((f) => ({ ...f, [field]: value }));
@@ -98,7 +100,7 @@ export default function InventoryItems() {
 
       <section className="card">
         <div className="head">
-          <h2>{query.data?.total ?? 0} items</h2>
+          <h2>{(top ? everything.data?.total : undefined) ?? query.data?.total ?? 0} items</h2>
           {can("items.manage") && (
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn main" onClick={() => setForm({})}>Add item</button>
@@ -108,7 +110,7 @@ export default function InventoryItems() {
         <DataState query={query} empty={!rows.length}
           emptyMessage={filtered ? "No items match these filters." : can("items.manage") ? "No items yet. Add your first item to start." : "No items yet."}>
           <ItemRows items={rows} picked={picked} onPick={can("items.manage") ? pick : undefined} />
-          <Pager page={page} pageSize={25} total={query.data?.total ?? 0} onPage={setPage} />
+          <Pager page={page} pageSize={25} total={query.data?.total ?? 0} onPage={setPage} totalLabel={top ? "in this list" : undefined} />
         </DataState>
       </section>
 

@@ -153,14 +153,14 @@ export function DataState({ query, empty, emptyMessage, children }: {
   return <>{children}</>;
 }
 
-export function Pager({ page, pageSize, total, onPage }: {
-  page: number; pageSize: number; total: number; onPage: (page: number) => void;
+export function Pager({ page, pageSize, total, onPage, totalLabel = "in total" }: {
+  page: number; pageSize: number; total: number; onPage: (page: number) => void; totalLabel?: string;
 }) {
   if (total <= pageSize) return null;
   const pages = Math.ceil(total / pageSize);
   return (
     <div className="flex items-center justify-between border-t border-border px-6 py-3 text-sm text-muted-foreground">
-      <span>Page {page} of {pages} ({total} in total)</span>
+      <span>Page {page} of {pages} ({total} {totalLabel})</span>
       <div className="flex gap-2">
         <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</Button>
         <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</Button>
