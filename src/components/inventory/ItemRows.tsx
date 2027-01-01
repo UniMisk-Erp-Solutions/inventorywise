@@ -37,8 +37,9 @@ export function ItemRows({ items, picked, onPick }: {
               {!!item.contents_count && <span className="muted"> ({item.contents_count} inside)</span>}
               {/* Tells apart items that share a name, such as adapters of different wattage. */}
               {item.description?.trim() && <span className="font-semibold"> · {item.description.trim().split(/\s*\n+\s*/).join(", ")}</span>}
-              <div className="muted">{[item.barcode ?? "No barcode yet", item.category ?? "No category", item.storage_location ?? "No place",
-                ...(item.parent_name ? [`inside ${item.parent_name}`] : [])].join(" · ")}</div>
+              <div className="muted">{[item.barcode ?? "No barcode yet", item.category ?? "No category",
+                // Something inside a box is wherever the box is, so only the box is named.
+                item.parent_name ? `inside ${item.parent_name}` : item.storage_location ?? "No place"].join(" · ")}</div>
               {outSummary(item) && <div className="muted">{outSummary(item)}</div>}
             </div>
             <Chip item={item} />
