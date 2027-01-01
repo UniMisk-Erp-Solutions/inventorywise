@@ -11,6 +11,8 @@ export type RequestStatus =
 export interface InventoryItem {
   parent_id?: string | null;
   parent_name?: string | null;
+  /** How many items are kept inside this one. */
+  contents_count?: number;
   id: string;
   barcode: string | null;
   notes: string | null;

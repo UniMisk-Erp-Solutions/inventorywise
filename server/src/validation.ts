@@ -193,6 +193,7 @@ export const itemQuery = z.object({
   location: z.string().max(200).optional(),
   stock_status: z.enum(["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK"]).optional(),
   status: z.enum(["ACTIVE", "ARCHIVED"]).default("ACTIVE"),
+  top: z.literal("1").optional(),
   ...paging,
 });
 

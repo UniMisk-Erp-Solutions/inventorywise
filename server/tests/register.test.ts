@@ -53,6 +53,11 @@ it("keeps items inside a box, which move with it and stay when it is deleted", a
   const inside = await api.item(3, { name: "Screws", parent_id: box.id });
   expect(inside).toMatchObject({ parent_id: box.id, parent_name: "White box", storage_location: "F1" });
   expect((await api.get("admin", `/items/${box.id}`)).data.contents).toEqual([expect.objectContaining({ id: inside.id })]);
+  const listed = async (query: string) => (await api.get("admin", `/items?${query}`)).data.rows.map((r: any) => [r.name, r.contents_count]);
+  const main = await listed("top=1");
+  expect(main).toContainEqual(["White box", 1]);
+  expect(main.map(([name]: [string]) => name)).not.toContain("Screws");
+  expect(await listed("search=Screws")).toEqual([["Screws", 0]]);
   expect((await api.post("admin", "/items", { name: "x", unit: "piece", parent_id: inside.id })).status).toBe(409);
   expect((await api.post("otherAdmin", "/items", { name: "x", unit: "piece", parent_id: box.id })).status).toBe(404);
   await api.post("admin", "/items/location", { item_ids: [box.id], to_location: "G1", reason: "x", person_responsible: "A" });

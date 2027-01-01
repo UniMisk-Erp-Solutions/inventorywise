@@ -21,6 +21,7 @@ const outQuantity = (type: "OFFICE" | "OUTSIDE") => `(SELECT COALESCE(sum(r.issu
 
 const ITEM_COLUMNS = `i.parent_id,
   (SELECT p.name FROM inventory_items p WHERE p.org_id = i.org_id AND p.id = i.parent_id) AS parent_name,
+  (SELECT count(*) FROM inventory_items c WHERE c.org_id = i.org_id AND c.parent_id = i.id AND c.status = 'ACTIVE')::int AS contents_count,
   i.id, i.barcode, i.name, i.notes, i.category, i.description, i.unit, i.opening_quantity,
   i.available_quantity, i.min_stock_level, i.storage_location, i.project, i.status,
   i.created_by_name, i.created_at, i.updated_at,
@@ -84,7 +85,7 @@ export const audit = (db: Queryable, who: Identity, action: string, entity: stri
 
 interface ItemFilters {
   search?: string; category?: string; location?: string; stock_status?: string; status: string;
-  page: number; page_size: number;
+  top?: "1"; page: number; page_size: number;
 }
 
 export function listItems(db: Pool, who: Identity, query: ItemFilters) {
@@ -100,6 +101,11 @@ export function listItems(db: Pool, who: Identity, query: ItemFilters) {
   if (query.category) filter.add("i.category = ?", query.category);
   if (query.location) filter.add("i.storage_location = ?", query.location);
   if (query.stock_status) filter.add(`${STOCK_STATUS} = ?`, query.stock_status);
+  // The main list: what is inside another listed item is shown on that item's own page.
+  if (query.top) {
+    filter.add(`NOT EXISTS (SELECT 1 FROM inventory_items p
+      WHERE p.org_id = i.org_id AND p.id = i.parent_id AND p.status = ?)`, query.status);
+  }
   return page(db, ITEM_COLUMNS, "inventory_items i", filter, "lower(i.name), i.id", query);
 }
 

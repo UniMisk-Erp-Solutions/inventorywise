@@ -34,6 +34,7 @@ export function ItemRows({ items, picked, onPick }: {
             <Thumb item={item} />
             <div className="sgrow">
               <Link className="name" to={`/inventory/items/${item.id}`}>{item.name}</Link>
+              {!!item.contents_count && <span className="muted"> ({item.contents_count} inside)</span>}
               {/* Tells apart items that share a name, such as adapters of different wattage. */}
               {item.description?.trim() && <span className="font-semibold"> · {item.description.trim().split(/\s*\n+\s*/).join(", ")}</span>}
               <div className="muted">{[item.barcode ?? "No barcode yet", item.category ?? "No category", item.storage_location ?? "No place",

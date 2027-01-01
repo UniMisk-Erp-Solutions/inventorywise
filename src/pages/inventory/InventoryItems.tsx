@@ -34,7 +34,9 @@ export default function InventoryItems() {
     const timer = setTimeout(() => { setSearch(filters.search); setPage(1); }, 300);
     return () => clearTimeout(timer);
   }, [filters.search, search]);
-  const query = useInventoryItems({ ...filters, search, page, page_size: 25 });
+  // Searching or filtering looks inside boxes too.
+  const top = search || filters.category || filters.location || filters.stock_status ? "" : "1";
+  const query = useInventoryItems({ ...filters, search, top, page, page_size: 25 });
 
   const set = (field: keyof typeof filters) => (value: string) => {
     setFilters((f) => ({ ...f, [field]: value }));
