@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useInventoryAccess, useInventoryWrite } from "@/hooks/useInventory";
+import { useInventoryWrite } from "@/hooks/useInventory";
 import type { InventoryItem, InventoryRequest, IssueType } from "@/lib/inventoryApi";
 import { ItemPicker } from "./ItemPicker";
 import { Field, ignoreEnter, isQuantity, issueLabel, joined, quantity } from "./shared";
@@ -9,21 +9,19 @@ import { Field, ignoreEnter, isQuantity, issueLabel, joined, quantity } from "./
 export function NewRequestDialog({ item: initial, issueType: initialType = "OUTSIDE", onClose, onSaved }: {
   item?: InventoryItem; issueType?: IssueType; onClose: () => void; onSaved?: () => void;
 }) {
-  const { userName } = useInventoryAccess();
   const [item, setItem] = useState<InventoryItem | null>(initial ?? null);
   const [issueType, setIssueType] = useState<IssueType>(initialType);
   const [amount, setAmount] = useState("");
-  const [person, setPerson] = useState<string | null>(null);
+  const [person, setPerson] = useState("");
   const [form, setForm] = useState({ project: "", department: "", location: "", required_date: "", reason: "", notes: "" });
   const save = useInventoryWrite("Request sent for approval");
   const set = (field: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
-  const requester = person ?? userName;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!item) return;
     save.mutate(
-      { path: "/requests", body: { ...form, issue_type: issueType, item_id: item.id, requested_quantity: Number(amount), person_requesting: requester } },
+      { path: "/requests", body: { ...form, issue_type: issueType, item_id: item.id, requested_quantity: Number(amount), person_requesting: person } },
       { onSuccess: () => { onSaved?.(); onClose(); } },
     );
   };
@@ -46,7 +44,7 @@ export function NewRequestDialog({ item: initial, issueType: initialType = "OUTS
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={item ? `Quantity (${item.unit})` : "Quantity"} required inputMode="decimal" value={amount} onChange={setAmount}
               hint={item ? `${quantity(item.available_quantity, item.unit)} available now` : undefined} />
-            <Field label="Person requesting" required value={requester} onChange={setPerson} />
+            <Field label="Person requesting" required value={person} onChange={setPerson} />
             <Field label="Project" value={form.project} onChange={set("project")} />
             <Field label="Department" value={form.department} onChange={set("department")} />
             <Field label={issueType === "OFFICE" ? "Location in office" : "Going to"} required={issueType === "OFFICE"} value={form.location} onChange={set("location")} />
@@ -56,7 +54,7 @@ export function NewRequestDialog({ item: initial, issueType: initialType = "OUTS
           <Field label="Notes" multiline value={form.notes} onChange={set("notes")} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={!item || !isQuantity(amount) || !requester.trim() || (issueType === "OFFICE" && !form.location.trim()) || save.isPending}>
+            <Button type="submit" disabled={!item || !isQuantity(amount) || !person.trim() || (issueType === "OFFICE" && !form.location.trim()) || save.isPending}>
               {save.isPending ? "Sending..." : "Send request"}
             </Button>
           </DialogFooter>

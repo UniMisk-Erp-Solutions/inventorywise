@@ -243,9 +243,11 @@ it("picks a searched item with Enter and sends the request", async () => {
   await screen.findByRole("option", { name: /Sunmica strip/ });
   await userEvent.keyboard("{Enter}");
   await userEvent.type(await screen.findByLabelText("Quantity (metre) *"), "2.5");
+  expect(screen.getByLabelText(/Person requesting/)).toHaveValue("");
+  await userEvent.type(screen.getByLabelText(/Person requesting/), "Preet");
   await userEvent.click(screen.getByRole("button", { name: "Send request" }));
   await waitFor(() => expect(api.write).toHaveBeenCalledWith("org", "POST", "/requests",
-    expect.objectContaining({ item_id: "i1", requested_quantity: 2.5, person_requesting: "Admin" })));
+    expect.objectContaining({ item_id: "i1", requested_quantity: 2.5, person_requesting: "Preet" })));
 });
 
 it("offers Return only for stock someone has", async () => {
